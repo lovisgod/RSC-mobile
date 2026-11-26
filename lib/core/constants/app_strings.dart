@@ -80,6 +80,8 @@ abstract final class AppStrings {
   static const String orderNow = 'Order Now';
   static const String popular = 'Popular';
   static const String newOutlet = 'New';
+  static const String open = 'Open';
+  static const String closed = 'Closed';
   static const String noOutletsAvailable = 'No outlets available';
   static const String noOutletsAvailableDescription =
       'There are currently no food kitchens available in your area. Please check again later.';
@@ -89,6 +91,9 @@ abstract final class AppStrings {
   static const String noExclusiveDiscountsAvailable = 'No discounts right now';
   static const String noExclusiveDiscountsAvailableDescription =
       'Check back soon for exclusive deals from your favorite outlets.';
+  static const String multiOrderBannerStep1 = 'Pick outlets';
+  static const String multiOrderBannerStep2 = 'Build one cart';
+  static const String multiOrderBannerStep3 = 'Pay & track live';
   static const String noFavoritesYet = 'No favorites yet';
   static const String noFavoritesYetDescription =
       'Tap the heart on any menu item to save it here for quick reordering.';

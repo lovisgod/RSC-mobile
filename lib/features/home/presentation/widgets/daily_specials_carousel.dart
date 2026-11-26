@@ -133,8 +133,9 @@ class _DailySpecialsEmptyCard extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 20),
       width: double.infinity,
       decoration: BoxDecoration(
-        color: AppColors.rscPanel,
+        color: AppColors.rscFieldSurfaceDark,
         borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.divider),
       ),
       child: Column(
         children: [

@@ -23,6 +23,7 @@ import '../bloc/home_bloc.dart';
 import '../bloc/home_event.dart';
 import '../bloc/home_state.dart';
 import '../widgets/daily_specials_carousel.dart';
+import '../widgets/multi_order_stepper_banner.dart';
 import '../widgets/outlet_card.dart';
 import '../widgets/promo_banner_carousel.dart';
 
@@ -345,12 +346,9 @@ class _LoadedBody extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.only(bottom: 24),
       children: [
-        // ── Daily specials ──────────────────────────────────────────────
-        const DailySpecialsCarousel(),
-
         // ── Section heading ──────────────────────────────────────────────
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
           child: Row(
             children: [
               const Expanded(
@@ -412,6 +410,9 @@ class _LoadedBody extends StatelessWidget {
           ),
         const SizedBox(height: 20),
 
+        // ── Daily specials ──────────────────────────────────────────────
+        const DailySpecialsCarousel(),
+
         // ── Exclusive discounts ──────────────────────────────────────────
         const Padding(
           padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
@@ -434,6 +435,9 @@ class _LoadedBody extends StatelessWidget {
           ),
         ),
         const PromoBannerCarousel(),
+
+        // ── Multi-order explainer ──────────────────────────────────────────
+        const MultiOrderStepperBanner(),
       ],
     );
   }
