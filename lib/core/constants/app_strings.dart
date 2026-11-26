@@ -86,6 +86,9 @@ abstract final class AppStrings {
   static const String noDailySpecialsAvailable = 'No daily specials right now';
   static const String noDailySpecialsAvailableDescription =
       "Check back later for today's discounted picks.";
+  static const String noExclusiveDiscountsAvailable = 'No discounts right now';
+  static const String noExclusiveDiscountsAvailableDescription =
+      'Check back soon for exclusive deals from your favorite outlets.';
   static const String noFavoritesYet = 'No favorites yet';
   static const String noFavoritesYetDescription =
       'Tap the heart on any menu item to save it here for quick reordering.';

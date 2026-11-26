@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:smooth_page_indicator/smooth_page_indicator.dart';
 
+import '../../../../core/constants/app_strings.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../domain/entities/promo_offer.dart';
@@ -62,7 +63,12 @@ class _PromoBannerCarouselState extends State<PromoBannerCarousel> {
 
   @override
   Widget build(BuildContext context) {
-    if (_promos.isEmpty) return const SizedBox.shrink();
+    if (_promos.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.only(top: 20),
+        child: _PromoBannerEmptyCard(),
+      );
+    }
 
     return Padding(
       padding: const EdgeInsets.only(top: 20),
@@ -92,6 +98,58 @@ class _PromoBannerCarouselState extends State<PromoBannerCarousel> {
                 ),
               ),
             ),
+        ],
+      ),
+    );
+  }
+}
+
+// ── Empty state ──────────────────────────────────────────────────────────────
+
+class _PromoBannerEmptyCard extends StatelessWidget {
+  const _PromoBannerEmptyCard();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 16),
+      padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 20),
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: AppColors.rscPanel,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        children: [
+          Container(
+            width: 56,
+            height: 56,
+            decoration: BoxDecoration(
+              color: AppColors.navActiveBackground,
+              borderRadius: BorderRadius.circular(28),
+            ),
+            child: const Icon(
+              Icons.local_offer_outlined,
+              size: 28,
+              color: AppColors.primary,
+            ),
+          ),
+          const SizedBox(height: 14),
+          const Text(
+            AppStrings.noExclusiveDiscountsAvailable,
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textPrimary,
+            ),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 6),
+          Text(
+            AppStrings.noExclusiveDiscountsAvailableDescription,
+            style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+            textAlign: TextAlign.center,
+          ),
         ],
       ),
     );

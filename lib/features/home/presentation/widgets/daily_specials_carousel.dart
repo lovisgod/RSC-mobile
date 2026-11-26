@@ -48,8 +48,6 @@ class _DailySpecialsCarouselState extends State<DailySpecialsCarousel> {
 
   @override
   Widget build(BuildContext context) {
-    if (_specials.isEmpty) return const SizedBox.shrink();
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -67,36 +65,40 @@ class _DailySpecialsCarouselState extends State<DailySpecialsCarousel> {
                   ),
                 ),
               ),
-              GestureDetector(
-                onTap: () => context.push(
-                  RouteNames.dailySpecialsList,
-                  extra: _specials,
-                ),
-                child: const Text(
-                  AppStrings.viewAll,
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.navy,
+              if (_specials.isNotEmpty)
+                GestureDetector(
+                  onTap: () => context.push(
+                    RouteNames.dailySpecialsList,
+                    extra: _specials,
+                  ),
+                  child: const Text(
+                    AppStrings.viewAll,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.navy,
+                    ),
                   ),
                 ),
-              ),
             ],
           ),
         ),
         const SizedBox(height: 14),
-        SizedBox(
-          height: 230,
-          child: PageView.builder(
-            controller: _pageController,
-            padEnds: false,
-            itemCount: _specials.length,
-            itemBuilder: (context, index) => Padding(
-              padding: EdgeInsets.only(left: index == 0 ? 20 : 0, right: 12),
-              child: DailySpecialCard(special: _specials[index]),
+        if (_specials.isEmpty)
+          const _DailySpecialsEmptyCard()
+        else
+          SizedBox(
+            height: 230,
+            child: PageView.builder(
+              controller: _pageController,
+              padEnds: false,
+              itemCount: _specials.length,
+              itemBuilder: (context, index) => Padding(
+                padding: EdgeInsets.only(left: index == 0 ? 20 : 0, right: 12),
+                child: DailySpecialCard(special: _specials[index]),
+              ),
             ),
           ),
-        ),
         if (_specials.length > 1)
           Padding(
             padding: const EdgeInsets.only(top: 10),
@@ -115,6 +117,58 @@ class _DailySpecialsCarouselState extends State<DailySpecialsCarousel> {
           ),
         const SizedBox(height: 20),
       ],
+    );
+  }
+}
+
+// ── Empty state ──────────────────────────────────────────────────────────────
+
+class _DailySpecialsEmptyCard extends StatelessWidget {
+  const _DailySpecialsEmptyCard();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 20),
+      padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 20),
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: AppColors.rscPanel,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        children: [
+          Container(
+            width: 56,
+            height: 56,
+            decoration: BoxDecoration(
+              color: AppColors.navActiveBackground,
+              borderRadius: BorderRadius.circular(28),
+            ),
+            child: const Icon(
+              Icons.local_fire_department_outlined,
+              size: 30,
+              color: AppColors.primary,
+            ),
+          ),
+          const SizedBox(height: 14),
+          const Text(
+            AppStrings.noDailySpecialsAvailable,
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textPrimary,
+            ),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 6),
+          Text(
+            AppStrings.noDailySpecialsAvailableDescription,
+            style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+            textAlign: TextAlign.center,
+          ),
+        ],
+      ),
     );
   }
 }
