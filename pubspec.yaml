@@ -105,6 +105,7 @@ flutter:
     - rsc-assets/images/confetti.png
     - rsc-assets/images/logo.png
     - rsc-assets/images/dineout_logo_light.png
+    - rsc-assets/images/card-discount.png
     - assets/map_style/
     - .env.development
     - .env.staging

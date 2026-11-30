@@ -37,7 +37,7 @@ class OutletCard extends StatelessWidget {
         child: Opacity(
           opacity: isOnline ? 1.0 : 0.5,
           child: Container(
-            height: 220,
+            height: 190,
             decoration: BoxDecoration(
               color: AppColors.rscPanel,
               borderRadius: BorderRadius.circular(16),
@@ -89,7 +89,7 @@ class OutletCard extends StatelessWidget {
                   ),
                 ),
 
-                // ── Layer 3: open/closed status badge ────────────────────
+                // ── Layer 3: open/closed status dot ──────────────────────
                 Positioned(
                   top: 10,
                   left: 10,
@@ -141,14 +141,14 @@ class _ImageArea extends StatelessWidget {
       fallback: Stack(
         children: [
           Positioned.fill(child: ColoredBox(color: cardColor)),
-          Center(child: Text(emoji, style: const TextStyle(fontSize: 56))),
+          Center(child: Text(emoji, style: const TextStyle(fontSize: 34))),
         ],
       ),
     );
   }
 }
 
-// ── Open/closed status badge ────────────────────────────────────────────────
+// ── Open/closed status dot ──────────────────────────────────────────────────
 
 class _StatusBadge extends StatelessWidget {
   const _StatusBadge({required this.isOnline});
@@ -158,33 +158,21 @@ class _StatusBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      width: 20,
+      height: 20,
       decoration: BoxDecoration(
         color: Colors.black.withValues(alpha: 0.55),
-        borderRadius: BorderRadius.circular(20),
+        shape: BoxShape.circle,
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 6,
-            height: 6,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: isOnline ? AppColors.success : AppColors.neutralGray,
-            ),
+      child: Center(
+        child: Container(
+          width: 8,
+          height: 8,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: isOnline ? AppColors.success : AppColors.neutralGray,
           ),
-          const SizedBox(width: 6),
-          Text(
-            isOnline ? AppStrings.open : AppStrings.closed,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.2,
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -210,21 +198,21 @@ class _RatingBadge extends StatelessWidget {
         : _placeholderRating;
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
       decoration: BoxDecoration(
         color: Colors.black.withValues(alpha: 0.55),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(14),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.star_rounded, size: 13, color: AppColors.starRating),
-          const SizedBox(width: 4),
+          const Icon(Icons.star_rounded, size: 11, color: AppColors.starRating),
+          const SizedBox(width: 3),
           Text(
             label,
             style: const TextStyle(
               color: Colors.white,
-              fontSize: 11,
+              fontSize: 9,
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -244,10 +232,10 @@ class _OrderNowBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.only(left: 14, right: 6, top: 5, bottom: 5),
+      padding: const EdgeInsets.only(left: 10, right: 4, top: 3, bottom: 3),
       decoration: BoxDecoration(
         color: Colors.black.withValues(alpha: 0.55),
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(18),
       ),
       child: Row(
         children: [
@@ -256,25 +244,27 @@ class _OrderNowBar extends StatelessWidget {
               isOnline
                   ? AppStrings.orderNow.toUpperCase()
                   : AppStrings.unavailable.toUpperCase(),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: const TextStyle(
                 color: Colors.white,
-                fontSize: 12,
+                fontSize: 9,
                 fontWeight: FontWeight.w700,
-                letterSpacing: 0.5,
+                letterSpacing: 0.3,
               ),
             ),
           ),
           Container(
-            width: 30,
-            height: 30,
+            width: 22,
+            height: 22,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               color: isOnline ? AppColors.navy : AppColors.neutralGray,
             ),
             child: Icon(
-              isOnline ? Icons.arrow_forward_rounded : Icons.block,
+              isOnline ? Icons.arrow_forward_ios_rounded : Icons.block,
               color: Colors.white,
-              size: 16,
+              size: 11,
             ),
           ),
         ],

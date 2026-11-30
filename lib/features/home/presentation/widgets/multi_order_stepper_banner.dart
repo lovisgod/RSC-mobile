@@ -25,10 +25,10 @@ class MultiOrderStepperBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      margin: const EdgeInsets.fromLTRB(16, 20, 16, 4),
-      padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 20),
+      margin: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+      padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 16),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(18),
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
@@ -41,10 +41,10 @@ class MultiOrderStepperBanner extends StatelessWidget {
             textAlign: TextAlign.center,
             text: const TextSpan(
               style: TextStyle(
-                fontSize: 18,
+                fontSize: 14,
                 fontWeight: FontWeight.w800,
                 color: Colors.white,
-                height: 1.3,
+                height: 1.25,
               ),
               children: [
                 TextSpan(text: 'Single or multiple orders, '),
@@ -56,11 +56,11 @@ class MultiOrderStepperBanner extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
           Wrap(
             alignment: WrapAlignment.center,
-            spacing: 10,
-            runSpacing: 10,
+            spacing: 8,
+            runSpacing: 8,
             children: [
               for (var i = 0; i < _steps.length; i++)
                 _StepPill(number: i + 1, label: _steps[i]),
@@ -81,7 +81,7 @@ class _StepPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(6, 6, 14, 6),
+      padding: const EdgeInsets.fromLTRB(5, 5, 11, 5),
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(999),
@@ -91,8 +91,8 @@ class _StepPill extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            width: 22,
-            height: 22,
+            width: 18,
+            height: 18,
             alignment: Alignment.center,
             decoration: const BoxDecoration(
               color: MultiOrderStepperBanner._accentGold,
@@ -101,17 +101,17 @@ class _StepPill extends StatelessWidget {
             child: Text(
               '$number',
               style: const TextStyle(
-                fontSize: 11,
+                fontSize: 9.5,
                 fontWeight: FontWeight.w800,
                 color: Color(0xFF0D3B20),
               ),
             ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 6),
           Text(
             label,
             style: const TextStyle(
-              fontSize: 13,
+              fontSize: 11,
               fontWeight: FontWeight.w700,
               color: Colors.white,
             ),

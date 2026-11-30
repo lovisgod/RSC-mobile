@@ -384,26 +384,46 @@ class _LoadedBody extends StatelessWidget {
           const _EmptyOutletsState()
         else
           // ── Outlet cards ─────────────────────────────────────────────────
+          // Card width is derived from screen width so ~4 cards fit without
+          // scrolling on typical phone widths.
           SizedBox(
-            height: 220,
-            child: ListView.builder(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              itemCount: outlets.length,
-              itemBuilder: (context, index) {
-                final outlet = outlets[index];
-                return Padding(
-                  padding: const EdgeInsets.only(right: 12),
-                  child: SizedBox(
-                    width: 180,
-                    child: OutletCard(
-                      outlet: outlet,
-                      emoji: _emojis[index % _emojis.length],
-                      cardColor: _colors[index % _colors.length],
-                      onTap: () =>
-                          context.push('/outlet/${outlet.id}', extra: outlet),
-                    ),
+            height: 190,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                const listPadding = 12.0;
+                const cardSpacing = 8.0;
+                const visibleCards = 4.0;
+                final cardWidth =
+                    ((constraints.maxWidth -
+                                listPadding * 2 -
+                                cardSpacing * (visibleCards - 1)) /
+                            visibleCards)
+                        .clamp(84.0, 120.0);
+
+                return ListView.builder(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: listPadding,
                   ),
+                  itemCount: outlets.length,
+                  itemBuilder: (context, index) {
+                    final outlet = outlets[index];
+                    return Padding(
+                      padding: const EdgeInsets.only(right: cardSpacing),
+                      child: SizedBox(
+                        width: cardWidth,
+                        child: OutletCard(
+                          outlet: outlet,
+                          emoji: _emojis[index % _emojis.length],
+                          cardColor: _colors[index % _colors.length],
+                          onTap: () => context.push(
+                            '/outlet/${outlet.id}',
+                            extra: outlet,
+                          ),
+                        ),
+                      ),
+                    );
+                  },
                 );
               },
             ),

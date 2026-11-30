@@ -25,7 +25,7 @@ class DailySpecialsCarousel extends StatefulWidget {
 
 class _DailySpecialsCarouselState extends State<DailySpecialsCarousel> {
   final _repository = getIt<DailySpecialsRepository>();
-  final _pageController = PageController(viewportFraction: 0.44);
+  final _pageController = PageController(viewportFraction: 0.86);
   List<DailySpecial> _specials = const [];
 
   @override
@@ -88,7 +88,7 @@ class _DailySpecialsCarouselState extends State<DailySpecialsCarousel> {
           const _DailySpecialsEmptyCard()
         else
           SizedBox(
-            height: 230,
+            height: 150,
             child: PageView.builder(
               controller: _pageController,
               padEnds: false,
@@ -206,157 +206,154 @@ class DailySpecialCard extends StatelessWidget {
     );
   }
 
+  static const _circleSize = 104.0;
+
   @override
   Widget build(BuildContext context) {
     return Container(
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppColors.rscPanel,
-        borderRadius: BorderRadius.circular(14),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.24),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
+        color: AppColors.rscFieldSurfaceDark,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.divider),
       ),
-      clipBehavior: Clip.hardEdge,
-      child: Column(
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // ── Image + badge ────────────────────────────────────────────────
-          SizedBox(
-            height: 108,
-            width: double.infinity,
-            child: Stack(
-              fit: StackFit.expand,
+          // ── Info ─────────────────────────────────────────────────────────
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
               children: [
-                RscImage(
-                  imageUrl: special.menuItemRef.imageUrl,
-                  width: double.infinity,
-                  height: double.infinity,
-                  fallback: Container(
-                    color: const Color(0xFFFFF3E0),
-                    child: Center(
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(
+                      color: special.isTodaysPick
+                          ? AppColors.primary
+                          : AppColors.success,
+                    ),
+                  ),
+                  child: Text(
+                    special.isTodaysPick
+                        ? AppStrings.todaysPick
+                        : '${special.discountPercent}% OFF',
+                    style: TextStyle(
+                      color: special.isTodaysPick
+                          ? AppColors.primary
+                          : AppColors.success,
+                      fontSize: 9,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.3,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  special.menuItemRef.name,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  special.menuItemRef.description,
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    color: AppColors.textSecondary,
+                    height: 1.3,
+                  ),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                  textBaseline: TextBaseline.alphabetic,
+                  children: [
+                    Text(
+                      formatNaira(special.discountedPrice),
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.success,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      formatNaira(special.originalPrice),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.textHint,
+                        decoration: TextDecoration.lineThrough,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+
+          // ── Circular image + add button ────────────────────────────────
+          SizedBox(
+            width: _circleSize,
+            height: _circleSize,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                ClipOval(
+                  child: RscImage(
+                    imageUrl: special.menuItemRef.imageUrl,
+                    width: _circleSize,
+                    height: _circleSize,
+                    fit: BoxFit.cover,
+                    fallback: Container(
+                      color: const Color(0xFFFFF3E0),
+                      alignment: Alignment.center,
                       child: Text(
-                        MenuItemCard.emojiForItemName(special.menuItemRef.name),
+                        MenuItemCard.emojiForItemName(
+                          special.menuItemRef.name,
+                        ),
                         style: const TextStyle(fontSize: 36),
                       ),
                     ),
                   ),
                 ),
                 Positioned(
-                  top: 8,
-                  left: 8,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: special.isTodaysPick
-                          ? Colors.black.withValues(alpha: 0.75)
-                          : AppColors.navy,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      special.isTodaysPick
-                          ? AppStrings.todaysPick
-                          : '${special.discountPercent}% OFF',
-                      style: const TextStyle(
+                  right: -4,
+                  bottom: -4,
+                  child: GestureDetector(
+                    onTap: () => _addToCart(context),
+                    child: Container(
+                      width: 30,
+                      height: 30,
+                      decoration: BoxDecoration(
+                        color: AppColors.primary,
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: AppColors.rscFieldSurfaceDark,
+                          width: 2,
+                        ),
+                      ),
+                      child: const Icon(
+                        Icons.add,
                         color: Colors.white,
-                        fontSize: 9,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.3,
+                        size: 16,
                       ),
                     ),
                   ),
                 ),
               ],
-            ),
-          ),
-
-          // ── Info ─────────────────────────────────────────────────────────
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        special.menuItemRef.name,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.textPrimary,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        special.menuItemRef.description,
-                        style: const TextStyle(
-                          fontSize: 11,
-                          color: AppColors.textSecondary,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
-                  ),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              formatNaira(special.discountedPrice),
-                              style: const TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.navy,
-                              ),
-                            ),
-                            Text(
-                              formatNaira(special.originalPrice),
-                              style: const TextStyle(
-                                fontSize: 11,
-                                color: AppColors.textHint,
-                                decoration: TextDecoration.lineThrough,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      GestureDetector(
-                        onTap: () => _addToCart(context),
-                        child: Container(
-                          width: 28,
-                          height: 28,
-                          decoration: const BoxDecoration(
-                            color: AppColors.navy,
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Icon(
-                            Icons.add,
-                            color: Colors.white,
-                            size: 16,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
             ),
           ),
         ],

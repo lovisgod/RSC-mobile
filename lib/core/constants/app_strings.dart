@@ -77,7 +77,7 @@ abstract final class AppStrings {
   static const String validAtOutletPrefix = 'Valid at ';
   static const String promoExpired = 'This promo has ended';
   static const String useCode = 'Use code: ';
-  static const String orderNow = 'Order Now';
+  static const String orderNow = 'Order';
   static const String popular = 'Popular';
   static const String newOutlet = 'New';
   static const String open = 'Open';

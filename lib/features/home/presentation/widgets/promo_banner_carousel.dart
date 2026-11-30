@@ -74,15 +74,25 @@ class _PromoBannerCarouselState extends State<PromoBannerCarousel> {
       padding: const EdgeInsets.only(top: 20),
       child: Column(
         children: [
-          SizedBox(
-            height: 136,
-            child: PageView.builder(
-              controller: _pageController,
-              itemCount: _promos.length,
-              onPageChanged: (i) => setState(() => _currentPage = i),
-              itemBuilder: (context, index) =>
-                  PromoBannerCard(promo: _promos[index]),
-            ),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              // Card has 16px horizontal margin on each side (see
+              // PromoBannerCard) — match its height to the template's own
+              // aspect ratio so the PageView doesn't clip or letterbox it.
+              final cardWidth = constraints.maxWidth - 32;
+              final cardHeight = cardWidth / PromoBannerCard.templateAspectRatio;
+
+              return SizedBox(
+                height: cardHeight,
+                child: PageView.builder(
+                  controller: _pageController,
+                  itemCount: _promos.length,
+                  onPageChanged: (i) => setState(() => _currentPage = i),
+                  itemBuilder: (context, index) =>
+                      PromoBannerCard(promo: _promos[index]),
+                ),
+              );
+            },
           ),
           if (_promos.length > 1)
             Padding(
