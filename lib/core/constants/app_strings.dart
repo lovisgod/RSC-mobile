@@ -79,7 +79,6 @@ abstract final class AppStrings {
   static const String useCode = 'Use code: ';
   static const String orderNow = 'Order';
   static const String popular = 'Popular';
-  static const String newOutlet = 'New';
   static const String open = 'Open';
   static const String closed = 'Closed';
   static const String noOutletsAvailable = 'No outlets available';
@@ -98,6 +97,7 @@ abstract final class AppStrings {
   static const String noFavoritesYetDescription =
       'Tap the heart on any menu item to save it here for quick reordering.';
   static const String noMenuItems = 'No items in this category';
+  static const String menuCategoryLabel = 'MENU CATEGORY';
   static const String errorLoadingOutlets = 'Failed to load restaurants';
   static const String retry = 'Retry';
 

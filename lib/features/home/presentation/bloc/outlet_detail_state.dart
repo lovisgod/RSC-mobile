@@ -31,6 +31,16 @@ class OutletDetailLoaded extends OutletDetailState {
 
   List<MenuItem> get selectedItems => itemsByCategory[selectedCategoryId] ?? [];
 
+  String get selectedCategoryName {
+    if (categories.isEmpty) return '';
+    return categories
+        .firstWhere(
+          (c) => c.id == selectedCategoryId,
+          orElse: () => categories.first,
+        )
+        .name;
+  }
+
   OutletDetailLoaded copyWithSelectedCategory(String categoryId) =>
       OutletDetailLoaded(
         categories: categories,

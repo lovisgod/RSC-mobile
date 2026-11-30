@@ -94,8 +94,8 @@ abstract final class AppColors {
   /// Active nav tab background
   static const Color navActiveBackground = rscSidebarActiveBg;
 
-  /// Active nav label & icon color
-  static const Color navActive = rscBrand;
+  /// Active nav label & icon color, and the raised Cart button fill
+  static const Color navActive = rscSuccess;
 
   /// Inactive nav icon & label
   static const Color navInactive = rscBottomNavMuted;
