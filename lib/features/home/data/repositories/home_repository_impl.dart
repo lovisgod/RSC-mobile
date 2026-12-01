@@ -50,7 +50,10 @@ class HomeRepositoryImpl implements HomeRepository {
   Future<List<MenuCategory>> getCategoriesForOutlet(String outletId) async {
     final outlet = await _outletById(outletId);
     if (outlet == null) return const [];
-    return outlet.sortedCategories.map((c) => c.toEntity()).toList();
+    return outlet.sortedCategories
+        .where((c) => c.isActive)
+        .map((c) => c.toEntity())
+        .toList();
   }
 
   @override

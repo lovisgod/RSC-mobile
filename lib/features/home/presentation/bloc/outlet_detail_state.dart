@@ -1,5 +1,6 @@
 import 'package:equatable/equatable.dart';
 
+import '../../../../core/utils/category_availability.dart';
 import '../../../menu/domain/entities/category.dart';
 import '../../../menu/domain/entities/menu_item.dart';
 
@@ -29,16 +30,24 @@ class OutletDetailLoaded extends OutletDetailState {
     required this.selectedCategoryId,
   });
 
-  List<MenuItem> get selectedItems => itemsByCategory[selectedCategoryId] ?? [];
+  MenuCategory get selectedCategory => categories.firstWhere(
+    (c) => c.id == selectedCategoryId,
+    orElse: () => categories.first,
+  );
 
-  String get selectedCategoryName {
-    if (categories.isEmpty) return '';
-    return categories
-        .firstWhere(
-          (c) => c.id == selectedCategoryId,
-          orElse: () => categories.first,
-        )
-        .name;
+  String get selectedCategoryName =>
+      categories.isEmpty ? '' : selectedCategory.name;
+
+  /// Time-of-day window check (Africa/Lagos) — distinct from [MenuCategory]
+  /// .isActive, which is the admin on/off switch already filtered out
+  /// upstream. The API doesn't hide items outside this window itself, so
+  /// [selectedItems] does it here.
+  bool get isSelectedCategoryAvailable =>
+      categories.isEmpty || CategoryAvailability.isAvailableNow(selectedCategory);
+
+  List<MenuItem> get selectedItems {
+    if (!isSelectedCategoryAvailable) return const [];
+    return itemsByCategory[selectedCategoryId] ?? [];
   }
 
   OutletDetailLoaded copyWithSelectedCategory(String categoryId) =>

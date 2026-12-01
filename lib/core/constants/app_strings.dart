@@ -98,6 +98,8 @@ abstract final class AppStrings {
       'Tap the heart on any menu item to save it here for quick reordering.';
   static const String noMenuItems = 'No items in this category';
   static const String menuCategoryLabel = 'MENU CATEGORY';
+  static const String categoryUnavailable =
+      'This category is currently unavailable.';
   static const String errorLoadingOutlets = 'Failed to load restaurants';
   static const String retry = 'Retry';
 

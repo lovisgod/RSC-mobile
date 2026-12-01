@@ -6,6 +6,7 @@ import '../../../../core/constants/app_strings.dart';
 import '../../../../core/router/route_names.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
+import '../../../../core/utils/category_availability.dart';
 import '../../../../core/widgets/rsc_image.dart';
 import '../../../../core/widgets/shimmer_box.dart';
 import '../../../menu/domain/entities/category.dart';
@@ -39,20 +40,31 @@ class OutletDetailScreen extends StatelessWidget {
     return outlet.imageUrl.isNotEmpty ? outlet.imageUrl : null;
   }
 
+  // Matches the sheet's initialChildSize (0.60) plus a small overlap so the
+  // banner extends slightly behind the sheet's rounded top edge instead of
+  // leaving a gap of bare background while dragging.
+  static const double _headerHeightFraction = 0.42;
+
   @override
   Widget build(BuildContext context) {
     final headerImageUrl = _headerImageUrl;
+    final headerHeight =
+        MediaQuery.sizeOf(context).height * _headerHeightFraction;
     return Scaffold(
       backgroundColor: AppColors.navyDark,
       body: Stack(
         children: [
           // ── Navy header: outlet photo when available, else emoji ────────
           if (headerImageUrl != null)
-            Positioned.fill(
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              height: headerHeight,
               child: RscImage(
                 imageUrl: headerImageUrl,
                 width: double.infinity,
-                height: double.infinity,
+                height: headerHeight,
                 fallback: ColoredBox(
                   color: AppColors.navyDark,
                   child: Center(
@@ -147,7 +159,40 @@ class OutletDetailScreen extends StatelessWidget {
                             ),
 
                           // Menu items
-                          if (state.selectedItems.isEmpty)
+                          if (!state.isSelectedCategoryAvailable)
+                            SliverFillRemaining(
+                              hasScrollBody: false,
+                              child: Center(
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 32,
+                                  ),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        AppStrings.categoryUnavailable,
+                                        textAlign: TextAlign.center,
+                                        style: AppTextStyles.body.copyWith(
+                                          color: AppColors.textSecondary,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        CategoryAvailability
+                                            .availabilityWindowMessage(
+                                              state.selectedCategory,
+                                            ),
+                                        textAlign: TextAlign.center,
+                                        style: AppTextStyles.caption,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            )
+                          else if (state.selectedItems.isEmpty)
                             SliverFillRemaining(
                               hasScrollBody: false,
                               child: Center(
