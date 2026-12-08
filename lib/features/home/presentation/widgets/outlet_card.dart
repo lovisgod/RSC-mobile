@@ -37,7 +37,7 @@ class OutletCard extends StatelessWidget {
         child: Opacity(
           opacity: isOnline ? 1.0 : 0.5,
           child: Container(
-            height: 220,
+            height: 190,
             decoration: BoxDecoration(
               color: AppColors.rscPanel,
               borderRadius: BorderRadius.circular(16),
@@ -89,61 +89,19 @@ class OutletCard extends StatelessWidget {
                   ),
                 ),
 
-                // ── Layer 3: name + cuisine overlaid on image ────────────
+                // ── Layer 3: open/closed status dot ──────────────────────
                 Positioned(
-                  top: 12,
-                  left: 12,
-                  right: 60,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        outlet.name,
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800,
-                          color: Colors.white,
-                          height: 1.1,
-                          shadows: [
-                            Shadow(
-                              color: Colors.black.withValues(alpha: 0.5),
-                              blurRadius: 4,
-                            ),
-                          ],
-                        ),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        outlet.cuisineType,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Colors.white.withValues(alpha: 0.85),
-                          shadows: [
-                            Shadow(
-                              color: Colors.black.withValues(alpha: 0.5),
-                              blurRadius: 4,
-                            ),
-                          ],
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
-                  ),
+                  top: 10,
+                  left: 10,
+                  child: _StatusBadge(isOnline: isOnline),
                 ),
 
-                // ── Layer 4: popular / unavailable badge ─────────────────
-                if (isOnline && outlet.isFeatured)
-                  const Positioned(top: 8, right: 8, child: _PopularBadge()),
-                if (!isOnline)
-                  const Positioned(
-                    top: 8,
-                    right: 8,
-                    child: _UnavailableBadge(),
-                  ),
+                // ── Layer 4: rating badge ─────────────────────────────────
+                Positioned(
+                  top: 10,
+                  right: 10,
+                  child: _RatingBadge(outlet: outlet),
+                ),
 
                 // ── Layer 5: order-now bar ────────────────────────────────
                 Positioned(
@@ -183,60 +141,82 @@ class _ImageArea extends StatelessWidget {
       fallback: Stack(
         children: [
           Positioned.fill(child: ColoredBox(color: cardColor)),
-          Center(child: Text(emoji, style: const TextStyle(fontSize: 56))),
+          Center(child: Text(emoji, style: const TextStyle(fontSize: 34))),
         ],
       ),
     );
   }
 }
 
-// ── Popular badge ─────────────────────────────────────────────────────────────
+// ── Open/closed status dot ──────────────────────────────────────────────────
 
-class _PopularBadge extends StatelessWidget {
-  const _PopularBadge();
+class _StatusBadge extends StatelessWidget {
+  const _StatusBadge({required this.isOnline});
+
+  final bool isOnline;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      width: 20,
+      height: 20,
       decoration: BoxDecoration(
-        color: AppColors.navy,
-        borderRadius: BorderRadius.circular(20),
+        color: Colors.black.withValues(alpha: 0.55),
+        shape: BoxShape.circle,
       ),
-      child: const Text(
-        AppStrings.popular,
-        style: TextStyle(
-          color: Colors.white,
-          fontSize: 12,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 0.2,
+      child: Center(
+        child: Container(
+          width: 8,
+          height: 8,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: isOnline ? AppColors.success : AppColors.neutralGray,
+          ),
         ),
       ),
     );
   }
 }
 
-// ── Unavailable badge ─────────────────────────────────────────────────────────
+// ── Rating badge ─────────────────────────────────────────────────────────────
 
-class _UnavailableBadge extends StatelessWidget {
-  const _UnavailableBadge();
+class _RatingBadge extends StatelessWidget {
+  const _RatingBadge({required this.outlet});
+
+  final Outlet outlet;
+
+  /// No outlet has live ratings yet (backend returns "0.00"/0 for all of
+  /// them) — shown in place of a real average until ratingAverage updates to
+  /// a non-zero value, matching the static placeholder the web app shows.
+  static const _placeholderRating = '5.0';
 
   @override
   Widget build(BuildContext context) {
+    final hasRating = outlet.ratingAverage > 0;
+    final label = hasRating
+        ? outlet.ratingAverage.toStringAsFixed(1)
+        : _placeholderRating;
+
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
       decoration: BoxDecoration(
-        color: AppColors.neutralGray,
-        borderRadius: BorderRadius.circular(20),
+        color: Colors.black.withValues(alpha: 0.55),
+        borderRadius: BorderRadius.circular(14),
       ),
-      child: const Text(
-        AppStrings.currentlyUnavailable,
-        style: TextStyle(
-          color: Colors.white,
-          fontSize: 12,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 0.2,
-        ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.star_rounded, size: 11, color: AppColors.starRating),
+          const SizedBox(width: 3),
+          Text(
+            label,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 9,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -252,10 +232,10 @@ class _OrderNowBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.only(left: 14, right: 6, top: 5, bottom: 5),
+      padding: const EdgeInsets.only(left: 10, right: 4, top: 3, bottom: 3),
       decoration: BoxDecoration(
         color: Colors.black.withValues(alpha: 0.55),
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(18),
       ),
       child: Row(
         children: [
@@ -264,25 +244,27 @@ class _OrderNowBar extends StatelessWidget {
               isOnline
                   ? AppStrings.orderNow.toUpperCase()
                   : AppStrings.unavailable.toUpperCase(),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: const TextStyle(
                 color: Colors.white,
-                fontSize: 12,
+                fontSize: 9,
                 fontWeight: FontWeight.w700,
-                letterSpacing: 0.5,
+                letterSpacing: 0.3,
               ),
             ),
           ),
           Container(
-            width: 30,
-            height: 30,
+            width: 22,
+            height: 22,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               color: isOnline ? AppColors.navy : AppColors.neutralGray,
             ),
             child: Icon(
-              isOnline ? Icons.arrow_forward_rounded : Icons.block,
+              isOnline ? Icons.arrow_forward_ios_rounded : Icons.block,
               color: Colors.white,
-              size: 16,
+              size: 11,
             ),
           ),
         ],

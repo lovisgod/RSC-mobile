@@ -6,6 +6,7 @@ import '../../../../core/constants/app_strings.dart';
 import '../../../../core/router/route_names.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
+import '../../../../core/utils/category_availability.dart';
 import '../../../../core/widgets/rsc_image.dart';
 import '../../../../core/widgets/shimmer_box.dart';
 import '../../../menu/domain/entities/category.dart';
@@ -30,19 +31,40 @@ class OutletDetailScreen extends StatelessWidget {
 
   String get _emoji => _outletEmojis[outlet.id] ?? '🍽️';
 
+  // Prefer the purpose-built banner image for this full-bleed header over
+  // the small card thumbnail, falling back to the thumbnail if an outlet
+  // doesn't have a banner yet.
+  String? get _headerImageUrl {
+    final banner = outlet.bannerUrl;
+    if (banner != null && banner.isNotEmpty) return banner;
+    return outlet.imageUrl.isNotEmpty ? outlet.imageUrl : null;
+  }
+
+  // Matches the sheet's initialChildSize (0.60) plus a small overlap so the
+  // banner extends slightly behind the sheet's rounded top edge instead of
+  // leaving a gap of bare background while dragging.
+  static const double _headerHeightFraction = 0.42;
+
   @override
   Widget build(BuildContext context) {
+    final headerImageUrl = _headerImageUrl;
+    final headerHeight =
+        MediaQuery.sizeOf(context).height * _headerHeightFraction;
     return Scaffold(
       backgroundColor: AppColors.navyDark,
       body: Stack(
         children: [
           // ── Navy header: outlet photo when available, else emoji ────────
-          if (outlet.imageUrl.isNotEmpty)
-            Positioned.fill(
+          if (headerImageUrl != null)
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              height: headerHeight,
               child: RscImage(
-                imageUrl: outlet.imageUrl,
+                imageUrl: headerImageUrl,
                 width: double.infinity,
-                height: double.infinity,
+                height: headerHeight,
                 fallback: ColoredBox(
                   color: AppColors.navyDark,
                   child: Center(
@@ -62,7 +84,7 @@ class OutletDetailScreen extends StatelessWidget {
                     alignment: Alignment.centerLeft,
                     child: _CircleBackButton(onTap: () => context.pop()),
                   ),
-                  if (outlet.imageUrl.isEmpty) ...[
+                  if (headerImageUrl == null) ...[
                     const SizedBox(height: 20),
                     Text(_emoji, style: const TextStyle(fontSize: 84)),
                   ],
@@ -108,20 +130,69 @@ class OutletDetailScreen extends StatelessWidget {
                           if (!outlet.isOnline)
                             const SliverToBoxAdapter(child: _OfflineBanner()),
 
-                          // Sticky category tabs
-                          SliverPersistentHeader(
-                            pinned: true,
-                            delegate: _CategoryTabsDelegate(
+                          // Category dropdown
+                          SliverToBoxAdapter(
+                            child: _MenuCategorySelector(
                               categories: state.categories,
                               selectedId: state.selectedCategoryId,
-                              onTap: (id) => context
+                              onChanged: (id) => context
                                   .read<OutletDetailBloc>()
                                   .add(OutletDetailCategorySelected(id)),
                             ),
                           ),
 
+                          // Selected category heading
+                          if (state.categories.isNotEmpty)
+                            SliverToBoxAdapter(
+                              child: Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  20,
+                                  0,
+                                  20,
+                                  12,
+                                ),
+                                child: Text(
+                                  state.selectedCategoryName,
+                                  style: AppTextStyles.h3,
+                                ),
+                              ),
+                            ),
+
                           // Menu items
-                          if (state.selectedItems.isEmpty)
+                          if (!state.isSelectedCategoryAvailable)
+                            SliverFillRemaining(
+                              hasScrollBody: false,
+                              child: Center(
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 32,
+                                  ),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        AppStrings.categoryUnavailable,
+                                        textAlign: TextAlign.center,
+                                        style: AppTextStyles.body.copyWith(
+                                          color: AppColors.textSecondary,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        CategoryAvailability
+                                            .availabilityWindowMessage(
+                                              state.selectedCategory,
+                                            ),
+                                        textAlign: TextAlign.center,
+                                        style: AppTextStyles.caption,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            )
+                          else if (state.selectedItems.isEmpty)
                             SliverFillRemaining(
                               hasScrollBody: false,
                               child: Center(
@@ -230,10 +301,14 @@ class _OutletInfoSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isNew = outlet.ratingAverage == 0.0 && outlet.ratingCount == 0;
-    final ratingColor = isNew ? AppColors.textSecondary : AppColors.starRating;
-    final ratingLabel =
-        isNew ? AppStrings.newOutlet : outlet.ratingAverage.toStringAsFixed(1);
+    // No outlet has live ratings yet (backend returns 0 for all of them) —
+    // show the same placeholder the outlet card shows until ratingAverage
+    // updates to a non-zero value, rather than a dimmed "New" label.
+    final hasRating = outlet.ratingAverage > 0;
+    final ratingLabel = hasRating
+        ? outlet.ratingAverage.toStringAsFixed(1)
+        : '5.0';
+    const ratingColor = AppColors.starRating;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
@@ -307,13 +382,13 @@ class _OutletInfoSection extends StatelessWidget {
                   ),
                 ),
               ],
-              const SizedBox(width: 16),
-              const Text('🛵', style: TextStyle(fontSize: 13)),
-              const SizedBox(width: 4),
-              const Text(
-                '₦500 delivery',
-                style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
-              ),
+              // const SizedBox(width: 16),
+              // const Text('🛵', style: TextStyle(fontSize: 13)),
+              // const SizedBox(width: 4),
+              // const Text(
+              //   '₦500 delivery',
+              //   style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+              // ),
             ],
           ),
         ],
@@ -352,89 +427,175 @@ class _OfflineBanner extends StatelessWidget {
   }
 }
 
-// ── Category tabs (sticky SliverPersistentHeaderDelegate) ────────────────────
+// ── Category dropdown ───────────────────────────────────────────────────────
 
-class _CategoryTabsDelegate extends SliverPersistentHeaderDelegate {
-  const _CategoryTabsDelegate({
+class _MenuCategorySelector extends StatelessWidget {
+  const _MenuCategorySelector({
     required this.categories,
     required this.selectedId,
-    required this.onTap,
+    required this.onChanged,
   });
 
   final List<MenuCategory> categories;
   final String selectedId;
-  final ValueChanged<String> onTap;
+  final ValueChanged<String> onChanged;
 
-  @override
-  double get minExtent => 50;
+  String get _selectedName => categories
+      .firstWhere((c) => c.id == selectedId, orElse: () => categories.first)
+      .name;
 
-  @override
-  double get maxExtent => 50;
-
-  @override
-  Widget build(
-    BuildContext context,
-    double shrinkOffset,
-    bool overlapsContent,
-  ) {
-    return Container(
-      color: AppColors.surface,
-      child: Column(
-        children: [
-          Expanded(
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: Row(
-                children: categories.map((cat) {
-                  final selected = cat.id == selectedId;
-                  return GestureDetector(
-                    onTap: () => onTap(cat.id),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            cat.name,
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: selected
-                                  ? FontWeight.w700
-                                  : FontWeight.w400,
-                              color: selected
-                                  ? AppColors.navy
-                                  : AppColors.textSecondary,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          AnimatedContainer(
-                            duration: const Duration(milliseconds: 200),
-                            height: 2.5,
-                            width: selected ? 24 : 0,
-                            decoration: BoxDecoration(
-                              color: AppColors.primary,
-                              borderRadius: BorderRadius.circular(2),
-                            ),
-                          ),
-                        ],
+  Future<void> _openPicker(BuildContext context) async {
+    final selected = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetContext) {
+        return SafeArea(
+          top: false,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.of(sheetContext).size.height * 0.55,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const SizedBox(height: 12),
+                Container(
+                  width: 36,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: AppColors.divider,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 20),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      AppStrings.menuCategoryLabel,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textSecondary,
+                        letterSpacing: 0.5,
                       ),
                     ),
-                  );
-                }).toList(),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Flexible(
+                  child: ListView.separated(
+                    shrinkWrap: true,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 4,
+                    ),
+                    itemCount: categories.length,
+                    separatorBuilder: (_, _) => const Divider(
+                      height: 1,
+                      color: AppColors.divider,
+                      indent: 8,
+                      endIndent: 8,
+                    ),
+                    itemBuilder: (_, index) {
+                      final cat = categories[index];
+                      final isSelected = cat.id == selectedId;
+                      return ListTile(
+                        onTap: () => Navigator.pop(sheetContext, cat.id),
+                        title: Text(
+                          cat.name,
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: isSelected
+                                ? FontWeight.w700
+                                : FontWeight.w400,
+                            color: isSelected
+                                ? AppColors.navActive
+                                : AppColors.textPrimary,
+                          ),
+                        ),
+                        trailing: isSelected
+                            ? const Icon(
+                                Icons.check_rounded,
+                                color: AppColors.navActive,
+                              )
+                            : null,
+                      );
+                    },
+                  ),
+                ),
+                const SizedBox(height: 8),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+    if (selected != null) onChanged(selected);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (categories.isEmpty) return const SizedBox.shrink();
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            AppStrings.menuCategoryLabel,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textPrimary,
+              letterSpacing: 0.5,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Material(
+            color: Colors.transparent,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: () => _openPicker(context),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 14,
+                ),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: AppColors.divider),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        _selectedName,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                    ),
+                    const Icon(
+                      Icons.keyboard_arrow_down_rounded,
+                      color: AppColors.textPrimary,
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
-          const Divider(height: 1, color: AppColors.divider),
         ],
       ),
     );
   }
-
-  @override
-  bool shouldRebuild(_CategoryTabsDelegate oldDelegate) =>
-      oldDelegate.selectedId != selectedId ||
-      oldDelegate.categories != categories;
 }
 
 // ── Shimmer sheet ─────────────────────────────────────────────────────────────

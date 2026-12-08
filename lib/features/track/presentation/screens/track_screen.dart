@@ -302,10 +302,15 @@ class _SocketStatusIndicatorState extends State<_SocketStatusIndicator> {
     super.dispose();
   }
 
-  /// No ping yet counts as live (pre-dispatch there is nothing to be stale).
-  bool get _hasLiveSignal {
+  /// Once a rider ping exists, liveness is judged by its own freshness —
+  /// true regardless of transport (socket push or the SSE fallback) so the
+  /// badge doesn't wrongly read "Reconnecting" while the SSE fallback is
+  /// actively delivering fresh pings with the socket down. Pre-dispatch,
+  /// with no ping to judge freshness from, socket connectivity is the only
+  /// signal available.
+  bool _hasLiveSignal(bool isConnected) {
     final location = widget.riderLocation;
-    if (location == null) return true;
+    if (location == null) return isConnected;
     return DateTime.now().difference(location.recordedAt) < _staleAfter;
   }
 
@@ -314,9 +319,8 @@ class _SocketStatusIndicatorState extends State<_SocketStatusIndicator> {
     return ValueListenableBuilder<bool>(
       valueListenable: getIt<SocketService>().isConnectedNotifier,
       builder: (context, isConnected, _) {
-        final color = isConnected && _hasLiveSignal
-            ? AppColors.success
-            : AppColors.textHint;
+        final hasLiveSignal = _hasLiveSignal(isConnected);
+        final color = hasLiveSignal ? AppColors.success : AppColors.textHint;
         return Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -327,7 +331,7 @@ class _SocketStatusIndicatorState extends State<_SocketStatusIndicator> {
             ),
             const SizedBox(width: 4),
             Text(
-              isConnected ? AppStrings.live : AppStrings.reconnecting,
+              hasLiveSignal ? AppStrings.live : AppStrings.reconnecting,
               style: TextStyle(fontSize: 10, color: color),
             ),
           ],

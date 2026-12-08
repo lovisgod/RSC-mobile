@@ -30,21 +30,25 @@ class OutletListScreen extends StatelessWidget {
             Expanded(
               child: outlets.isEmpty
                   ? const _EmptyState()
-                  : ListView.builder(
+                  : GridView.builder(
                       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                      gridDelegate:
+                          const SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: 2,
+                            crossAxisSpacing: 12,
+                            mainAxisSpacing: 12,
+                            mainAxisExtent: 190,
+                          ),
                       itemCount: outlets.length,
                       itemBuilder: (context, index) {
                         final outlet = outlets[index];
-                        return Padding(
-                          padding: const EdgeInsets.only(bottom: 12),
-                          child: OutletCard(
-                            outlet: outlet,
-                            emoji: _emojis[index % _emojis.length],
-                            cardColor: _colors[index % _colors.length],
-                            onTap: () => context.push(
-                              '/outlet/${outlet.id}',
-                              extra: outlet,
-                            ),
+                        return OutletCard(
+                          outlet: outlet,
+                          emoji: _emojis[index % _emojis.length],
+                          cardColor: _colors[index % _colors.length],
+                          onTap: () => context.push(
+                            '/outlet/${outlet.id}',
+                            extra: outlet,
                           ),
                         );
                       },

@@ -23,6 +23,7 @@ import '../bloc/home_bloc.dart';
 import '../bloc/home_event.dart';
 import '../bloc/home_state.dart';
 import '../widgets/daily_specials_carousel.dart';
+import '../widgets/multi_order_stepper_banner.dart';
 import '../widgets/outlet_card.dart';
 import '../widgets/promo_banner_carousel.dart';
 
@@ -345,12 +346,9 @@ class _LoadedBody extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.only(bottom: 24),
       children: [
-        // ── Daily specials ──────────────────────────────────────────────
-        const DailySpecialsCarousel(),
-
         // ── Section heading ──────────────────────────────────────────────
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
           child: Row(
             children: [
               const Expanded(
@@ -386,31 +384,54 @@ class _LoadedBody extends StatelessWidget {
           const _EmptyOutletsState()
         else
           // ── Outlet cards ─────────────────────────────────────────────────
+          // Card width is derived from screen width so ~4 cards fit without
+          // scrolling on typical phone widths.
           SizedBox(
-            height: 220,
-            child: ListView.builder(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              itemCount: outlets.length,
-              itemBuilder: (context, index) {
-                final outlet = outlets[index];
-                return Padding(
-                  padding: const EdgeInsets.only(right: 12),
-                  child: SizedBox(
-                    width: 180,
-                    child: OutletCard(
-                      outlet: outlet,
-                      emoji: _emojis[index % _emojis.length],
-                      cardColor: _colors[index % _colors.length],
-                      onTap: () =>
-                          context.push('/outlet/${outlet.id}', extra: outlet),
-                    ),
+            height: 190,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                const listPadding = 12.0;
+                const cardSpacing = 8.0;
+                const visibleCards = 4.0;
+                final cardWidth =
+                    ((constraints.maxWidth -
+                                listPadding * 2 -
+                                cardSpacing * (visibleCards - 1)) /
+                            visibleCards)
+                        .clamp(84.0, 120.0);
+
+                return ListView.builder(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: listPadding,
                   ),
+                  itemCount: outlets.length,
+                  itemBuilder: (context, index) {
+                    final outlet = outlets[index];
+                    return Padding(
+                      padding: const EdgeInsets.only(right: cardSpacing),
+                      child: SizedBox(
+                        width: cardWidth,
+                        child: OutletCard(
+                          outlet: outlet,
+                          emoji: _emojis[index % _emojis.length],
+                          cardColor: _colors[index % _colors.length],
+                          onTap: () => context.push(
+                            '/outlet/${outlet.id}',
+                            extra: outlet,
+                          ),
+                        ),
+                      ),
+                    );
+                  },
                 );
               },
             ),
           ),
         const SizedBox(height: 20),
+
+        // ── Daily specials ──────────────────────────────────────────────
+        const DailySpecialsCarousel(),
 
         // ── Exclusive discounts ──────────────────────────────────────────
         const Padding(
@@ -434,6 +455,9 @@ class _LoadedBody extends StatelessWidget {
           ),
         ),
         const PromoBannerCarousel(),
+
+        // ── Multi-order explainer ──────────────────────────────────────────
+        const MultiOrderStepperBanner(),
       ],
     );
   }

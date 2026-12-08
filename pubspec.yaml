@@ -2,7 +2,7 @@ name: rsc_mobile
 description: "RSC customer mobile application."
 publish_to: 'none'
 
-version: 1.0.0+2
+version: 1.0.0+3
 
 environment:
   sdk: ^3.12.2
@@ -105,6 +105,7 @@ flutter:
     - rsc-assets/images/confetti.png
     - rsc-assets/images/logo.png
     - rsc-assets/images/dineout_logo_light.png
+    - rsc-assets/images/card-discount.png
     - assets/map_style/
     - .env.development
     - .env.staging

@@ -14,4 +14,5 @@ abstract final class AppAssets {
   // ─── Images ──────────────────────────────────────────────────────────────
   static const String imgConfetti = 'rsc-assets/images/confetti.png';
   static const String logo = 'rsc-assets/images/dineout_logo_light.png';
+  static const String cardDiscount = 'rsc-assets/images/card-discount.png';
 }

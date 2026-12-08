@@ -12,7 +12,7 @@ import '../../../profile/domain/usecases/get_order_by_id_usecase.dart';
 import '../../../profile/presentation/cubit/order_history_cubit.dart';
 import '../../domain/entities/order_event_entity.dart';
 import '../../domain/entities/rider_location_entity.dart';
-import '../../domain/usecases/get_rider_location_usecase.dart';
+import '../../domain/usecases/stream_rider_location_usecase.dart';
 import 'track_state.dart';
 
 class TrackCubit extends Cubit<TrackState> {
@@ -21,7 +21,7 @@ class TrackCubit extends Cubit<TrackState> {
     this._getOrderByIdUseCase,
     this._homeRepository,
     this._socketService,
-    this._getRiderLocationUsecase,
+    this._streamRiderLocationUsecase,
     this._localStorage,
   ) : super(TrackState.empty()) {
     _socketService.isConnectedNotifier.addListener(_onSocketConnectionChanged);
@@ -31,20 +31,19 @@ class TrackCubit extends Cubit<TrackState> {
   final GetOrderByIdUseCase _getOrderByIdUseCase;
   final HomeRepository _homeRepository;
   final SocketService _socketService;
-  final GetRiderLocationUsecase _getRiderLocationUsecase;
+  final StreamRiderLocationUsecase _streamRiderLocationUsecase;
   final LocalStorage _localStorage;
 
   /// Order currently subscribed to on the socket, if any.
   String? _trackedOrderId;
   Timer? _resetTimer;
 
-  /// REST fallback — runs only while the socket is disconnected, never
+  /// SSE fallback — runs only while the socket is disconnected, never
   /// alongside it.
-  Timer? _riderLocationTimer;
+  StreamSubscription<RiderLocationEntity>? _riderLocationStreamSubscription;
 
   static const _deliveredResetDelay = Duration(seconds: 30);
   static const _cancelledResetDelay = Duration(seconds: 10);
-  static const _riderLocationPollInterval = Duration(seconds: 10);
 
   Future<void> loadActiveOrder() async {
     // Orders are an authenticated endpoint — never call it for guests.
@@ -127,7 +126,7 @@ class TrackCubit extends Cubit<TrackState> {
         'order:$orderId room',
       );
       if (!_socketService.isConnected) {
-        startRiderLocationPolling(orderId);
+        startRiderLocationStream(orderId);
       }
     }
     await _loadOrderDetail(orderId);
@@ -135,7 +134,7 @@ class TrackCubit extends Cubit<TrackState> {
 
   void stopTrackingOrder() {
     _resetTimer?.cancel();
-    stopRiderLocationPolling();
+    stopRiderLocationStream();
     final orderId = _trackedOrderId;
     if (orderId == null) return;
     _socketService.unsubscribeFromRoom('order:$orderId');
@@ -144,33 +143,34 @@ class TrackCubit extends Cubit<TrackState> {
     _trackedOrderId = null;
   }
 
-  // ── Rider-location REST fallback ───────────────────────────────────────────
+  // ── Rider-location SSE fallback ─────────────────────────────────────────────
 
-  /// Socket dropped → poll; socket back → the socket-triggered order refresh
-  /// takes over again.
+  /// Socket dropped → stream; socket back → the socket-triggered order
+  /// refresh takes over again.
   void _onSocketConnectionChanged() {
     final orderId = _trackedOrderId;
     if (orderId == null) return;
     if (_socketService.isConnectedNotifier.value) {
-      stopRiderLocationPolling();
+      stopRiderLocationStream();
     } else {
-      startRiderLocationPolling(orderId);
+      startRiderLocationStream(orderId);
     }
   }
 
-  void startRiderLocationPolling(String orderId) {
-    if (_riderLocationTimer != null) return;
-    debugPrint('[RSC Track] Socket down — polling rider location via REST');
-    _riderLocationTimer = Timer.periodic(_riderLocationPollInterval, (_) async {
-      final location = await _getRiderLocationUsecase(orderId);
-      if (isClosed || _trackedOrderId != orderId || location == null) return;
+  void startRiderLocationStream(String orderId) {
+    if (_riderLocationStreamSubscription != null) return;
+    debugPrint('[RSC Track] Socket down — streaming rider location via SSE');
+    _riderLocationStreamSubscription = _streamRiderLocationUsecase(
+      orderId,
+    ).listen((location) {
+      if (isClosed || _trackedOrderId != orderId) return;
       emit(state.copyWith(riderLocation: location));
     });
   }
 
-  void stopRiderLocationPolling() {
-    _riderLocationTimer?.cancel();
-    _riderLocationTimer = null;
+  void stopRiderLocationStream() {
+    _riderLocationStreamSubscription?.cancel();
+    _riderLocationStreamSubscription = null;
   }
 
   Future<void> _loadOrderDetail(String orderId) async {

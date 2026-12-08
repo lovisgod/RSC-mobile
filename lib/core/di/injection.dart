@@ -61,10 +61,11 @@ import '../../features/favorites/presentation/cubit/favorites_cubit.dart';
 import '../../features/profile/presentation/cubit/profile_cubit.dart';
 import '../../features/profile/presentation/cubit/rating_cubit.dart';
 import '../../features/track/domain/usecases/get_rider_location_usecase.dart';
+import '../../features/track/domain/usecases/stream_rider_location_usecase.dart';
 import '../../features/track/presentation/cubit/track_cubit.dart';
 import '../../features/home/data/repositories/home_repository_impl.dart';
+import '../../features/home/data/repositories/mock_promos_repository.dart';
 import '../../features/home/data/repositories/outlets_daily_specials_repository.dart';
-import '../../features/home/data/repositories/promos_repository_impl.dart';
 import '../../features/search/data/repositories/search_repository_impl.dart';
 import '../../features/search/domain/repositories/search_repository.dart';
 import '../../features/search/domain/usecases/search_items_usecase.dart';
@@ -339,9 +340,10 @@ Future<void> configureDependencies(AppConfig appConfig) async {
     ..registerLazySingleton<DailySpecialsRepository>(
       () => OutletsDailySpecialsRepository(getIt<HomeRepository>()),
     )
-    ..registerLazySingleton<PromosRepository>(
-      () => PromosRepositoryImpl(getIt<DioClient>()),
-    )
+    // No live promo campaigns on the backend yet — ships with static
+    // placeholder cards instead of an empty section. See
+    // MockPromosRepository's doc comment for how to swap back.
+    ..registerLazySingleton<PromosRepository>(() => MockPromosRepository())
     ..registerLazySingleton<GetOutletsUseCase>(
       () => GetOutletsUseCase(getIt<HomeRepository>()),
     )
@@ -417,13 +419,16 @@ Future<void> configureDependencies(AppConfig appConfig) async {
     ..registerLazySingleton<GetRiderLocationUsecase>(
       () => GetRiderLocationUsecase(getIt<OrderRepository>()),
     )
+    ..registerLazySingleton<StreamRiderLocationUsecase>(
+      () => StreamRiderLocationUsecase(getIt<OrderRepository>()),
+    )
     ..registerLazySingleton<TrackCubit>(
       () => TrackCubit(
         getIt<OrderHistoryCubit>(),
         getIt<GetOrderByIdUseCase>(),
         getIt<HomeRepository>(),
         getIt<SocketService>(),
-        getIt<GetRiderLocationUsecase>(),
+        getIt<StreamRiderLocationUsecase>(),
         getIt<LocalStorage>(),
       ),
     );
