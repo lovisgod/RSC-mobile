@@ -13,4 +13,16 @@ abstract class OrderRepository {
   /// Latest rider GPS ping for an order. Null when no rider is assigned yet
   /// (404) or on any failure — this is a silent polling fallback.
   Future<RiderLocationEntity?> getRiderLocation(String orderId);
+
+  /// Subscribes to the live SSE feed of rider GPS fixes for the given order.
+  /// Never errors out or completes on its own — connection failures are
+  /// logged and retried with backoff internally; cancelling the returned
+  /// subscription is the only way to stop it. [onConnectionStatusChanged],
+  /// if given, is called with `true` when a connection attempt fails and a
+  /// reconnect is scheduled, and `false` once a (re)connection succeeds —
+  /// purely for UI visibility, callers must not rely on it for correctness.
+  Stream<RiderLocationEntity> streamRiderLocation(
+    String orderId, {
+    void Function(bool isReconnecting)? onConnectionStatusChanged,
+  });
 }

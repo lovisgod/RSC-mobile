@@ -46,6 +46,10 @@ abstract final class ApiConstants {
   /// down).
   static const String riderLocation = '/api/v1/orders/{id}/rider-location';
 
+  /// SSE stream, preferred over the REST fallback above when available.
+  static String riderLocationStream(String id) =>
+      '/api/v1/orders/$id/rider-location/stream';
+
   // Menu item rating — `{id}` is substituted at call time.
   static const String rateMenuItem = '/api/v1/menu-items/{id}/rating';
 

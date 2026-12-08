@@ -3,7 +3,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 
-// Draws a directional rider marker (colored disc + heading arrow, pointing
+// Draws a directional rider marker (colored disc + bike glyph, facing
 // north/up) once and caches the PNG bytes. Marker.rotation then turns the
 // whole icon to face the rider's actual bearing — a plain default pin can't
 // convey direction of travel the way this can.
@@ -30,13 +30,22 @@ abstract final class RiderMarkerIcon {
       Paint()..color = const Color(0xFF2F80ED),
     );
 
-    final arrow = Path()
-      ..moveTo(center.dx, center.dy - size / 2 + 22)
-      ..lineTo(center.dx - 13, center.dy + 8)
-      ..lineTo(center.dx, center.dy - 4)
-      ..lineTo(center.dx + 13, center.dy + 8)
-      ..close();
-    canvas.drawPath(arrow, Paint()..color = Colors.white);
+    const iconSize = 46.0;
+    final iconPainter = TextPainter(textDirection: TextDirection.ltr)
+      ..text = TextSpan(
+        text: String.fromCharCode(Icons.two_wheeler.codePoint),
+        style: TextStyle(
+          fontSize: iconSize,
+          fontFamily: Icons.two_wheeler.fontFamily,
+          package: Icons.two_wheeler.fontPackage,
+          color: Colors.white,
+        ),
+      )
+      ..layout();
+    iconPainter.paint(
+      canvas,
+      Offset(center.dx - iconPainter.width / 2, center.dy - iconPainter.height / 2),
+    );
 
     final picture = recorder.endRecording();
     final image = await picture.toImage(size.toInt(), size.toInt());

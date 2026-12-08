@@ -61,6 +61,7 @@ import '../../features/favorites/presentation/cubit/favorites_cubit.dart';
 import '../../features/profile/presentation/cubit/profile_cubit.dart';
 import '../../features/profile/presentation/cubit/rating_cubit.dart';
 import '../../features/track/domain/usecases/get_rider_location_usecase.dart';
+import '../../features/track/domain/usecases/stream_rider_location_usecase.dart';
 import '../../features/track/presentation/cubit/track_cubit.dart';
 import '../../features/home/data/repositories/home_repository_impl.dart';
 import '../../features/home/data/repositories/mock_promos_repository.dart';
@@ -418,13 +419,16 @@ Future<void> configureDependencies(AppConfig appConfig) async {
     ..registerLazySingleton<GetRiderLocationUsecase>(
       () => GetRiderLocationUsecase(getIt<OrderRepository>()),
     )
+    ..registerLazySingleton<StreamRiderLocationUsecase>(
+      () => StreamRiderLocationUsecase(getIt<OrderRepository>()),
+    )
     ..registerLazySingleton<TrackCubit>(
       () => TrackCubit(
         getIt<OrderHistoryCubit>(),
         getIt<GetOrderByIdUseCase>(),
         getIt<HomeRepository>(),
         getIt<SocketService>(),
-        getIt<GetRiderLocationUsecase>(),
+        getIt<StreamRiderLocationUsecase>(),
         getIt<LocalStorage>(),
       ),
     );
