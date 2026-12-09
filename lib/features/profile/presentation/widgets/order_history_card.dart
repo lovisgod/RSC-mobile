@@ -96,6 +96,12 @@ class _OrderHistoryCardState extends State<OrderHistoryCard> {
         );
       case PaymentStatus.success:
         context.read<OrderHistoryCubit>().loadOrders();
+      case PaymentStatus.cancelled:
+        AppSnackbar.show(
+          context,
+          message: AppStrings.paymentCancelled,
+          backgroundColor: AppColors.navy,
+        );
       case PaymentStatus.failed:
         AppSnackbar.show(
           context,
@@ -136,7 +142,11 @@ class _OrderHistoryCardState extends State<OrderHistoryCard> {
 
     if (trackCubit.state.error == null &&
         trackCubit.state.activeOrder != null) {
-      context.read<ShellBloc>().add(const ShellTabChanged(3));
+      // Order History is pushed on top of the shell — leave it, otherwise the
+      // Track tab is selected underneath and the user sees nothing happen.
+      final shellBloc = context.read<ShellBloc>();
+      context.go(RouteNames.home);
+      shellBloc.add(const ShellTabChanged(3));
     } else {
       AppSnackbar.show(
         context,

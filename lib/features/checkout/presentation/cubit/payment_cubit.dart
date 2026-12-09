@@ -163,19 +163,30 @@ class PaymentCubit extends Cubit<PaymentState> {
     }
   }
 
+  /// Upper bound on one verify call. The verify endpoint can hang (observed
+  /// a full 30s Dio receive timeout after a cancelled checkout), and the UI
+  /// shows a spinner for as long as this runs.
+  static const Duration _verifyTimeout = Duration(seconds: 10);
+
   /// Confirms the outcome of the Moment handoff by reference. Called both
   /// when the WebView intercepts the tracking redirect (success path) and
   /// when the user manually closes the WebView (safety net).
+  ///
+  /// [userClosed] is set when the user backed out of the WebView: a single
+  /// check is made (no PENDING retry), and anything other than SUCCESS —
+  /// including a timeout — ends in [PaymentStatus.cancelled] so the screen
+  /// is never left spinning for a payment the user abandoned.
   Future<void> verifyPaymentResult(
     String reference, {
     bool isRetry = false,
+    bool userClosed = false,
   }) async {
     if (isClosed) return;
     debugPrint('[RSC Payment] Verifying payment: $reference');
     emit(state.copyWith(status: PaymentStatus.verifying, clearError: true));
 
     try {
-      final result = await _verifyPayment(reference);
+      final result = await _verifyPayment(reference).timeout(_verifyTimeout);
       if (isClosed) return;
 
       debugPrint(
@@ -187,6 +198,12 @@ class PaymentCubit extends Cubit<PaymentState> {
         debugPrint('[RSC Payment] ✅ Payment SUCCESS — navigating to track');
         emit(state.copyWith(status: PaymentStatus.success));
         await _handlePostPaymentSuccess();
+        return;
+      }
+
+      if (userClosed) {
+        debugPrint('[RSC Payment] ✋ Not paid after user closed — cancelled');
+        emit(state.copyWith(status: PaymentStatus.cancelled));
         return;
       }
 
@@ -207,11 +224,14 @@ class PaymentCubit extends Cubit<PaymentState> {
       );
     } catch (e) {
       if (isClosed) return;
+      debugPrint('[RSC Payment] Verify error: $e');
       emit(
-        state.copyWith(
-          status: PaymentStatus.failed,
-          errorMessage: AppStrings.couldNotVerifyPayment,
-        ),
+        userClosed
+            ? state.copyWith(status: PaymentStatus.cancelled)
+            : state.copyWith(
+                status: PaymentStatus.failed,
+                errorMessage: AppStrings.couldNotVerifyPayment,
+              ),
       );
     }
   }

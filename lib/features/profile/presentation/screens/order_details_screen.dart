@@ -97,7 +97,11 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
     setState(() => _isTracking = false);
 
     if (trackCubit.state.error == null && trackCubit.state.activeOrder != null) {
-      context.read<ShellBloc>().add(const ShellTabChanged(3));
+      // This screen is pushed on top of the shell — leave it, otherwise the
+      // Track tab is selected underneath and the user sees nothing happen.
+      final shellBloc = context.read<ShellBloc>();
+      context.go(RouteNames.home);
+      shellBloc.add(const ShellTabChanged(3));
     } else {
       AppSnackbar.show(
         context,
