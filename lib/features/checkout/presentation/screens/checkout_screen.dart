@@ -44,11 +44,33 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   final _recipientPhoneCtrl = TextEditingController();
   final _prepInstructionsCtrl = TextEditingController();
 
+  /// Backend limit on `preparationNote` (initiate-payment schema: max 1000).
+  static const int _prepNoteMaxLength = 1000;
+
   @override
   void initState() {
     super.initState();
     context.read<CheckoutCubit>().initCheckout(widget.cart);
     context.read<AddressCubit>().loadAddresses();
+    _prefillItemNotes();
+  }
+
+  /// Carries the preparation instructions entered per item on Item Detail
+  /// into this field — one "Item: note" line each — so the user sees and can
+  /// edit everything the kitchen will receive in one place.
+  void _prefillItemNotes() {
+    final lines = [
+      for (final item in widget.cart.items)
+        if (item.customerNote != null)
+          '${item.itemNameSnapshot}: ${item.customerNote}',
+    ];
+    if (lines.isEmpty) return;
+    final joined = lines.join('\n');
+    final text = joined.length > _prepNoteMaxLength
+        ? joined.substring(0, _prepNoteMaxLength)
+        : joined;
+    _prepInstructionsCtrl.text = text;
+    context.read<CheckoutCubit>().updatePreparationInstructions(text);
   }
 
   @override
@@ -105,6 +127,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   void _appendPreparationSuggestion(String text) {
     final existing = _prepInstructionsCtrl.text;
     final newText = existing.isEmpty ? text : '$existing, $text';
+    if (newText.length > _prepNoteMaxLength) return;
     _prepInstructionsCtrl.text = newText;
     _prepInstructionsCtrl.selection = TextSelection.fromPosition(
       TextPosition(offset: _prepInstructionsCtrl.text.length),
@@ -295,6 +318,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                                   controller: _prepInstructionsCtrl,
                                   minLines: 2,
                                   maxLines: 4,
+                                  maxLength: _prepNoteMaxLength,
                                   onChanged: (value) {
                                     cubit.updatePreparationInstructions(value);
                                     cubit.filterSuggestions(value);

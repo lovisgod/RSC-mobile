@@ -30,10 +30,15 @@ class CartCubit extends Cubit<CartState> {
 
   void addItem(CartItemEntity item) {
     final items = List<CartItemEntity>.from(state.cart.items);
+    // Same item + same modifiers + same note merges into one line; a
+    // different note ("no onions" vs "extra spicy") stays a separate line
+    // so each instruction reaches the kitchen with the right quantity.
     final idx = items.indexWhere(
       (e) =>
           e.menuItemId == item.menuItemId &&
-          _modifiersMatch(e.selectedModifiers, item.selectedModifiers),
+          _modifiersMatch(e.selectedModifiers, item.selectedModifiers) &&
+          CartItemEntity.normalizeNote(e.customerNote) ==
+              CartItemEntity.normalizeNote(item.customerNote),
     );
 
     if (idx >= 0) {
@@ -85,13 +90,17 @@ class CartCubit extends Cubit<CartState> {
     required int quantity,
     required List<SelectedModifierEntity> selectedModifiers,
     required double unitPrice,
+    String? customerNote,
   }) {
+    final note = CartItemEntity.normalizeNote(customerNote);
     final items = state.cart.items.map((e) {
       return e.id == cartItemId
           ? e.copyWith(
               quantity: quantity,
               selectedModifiers: selectedModifiers,
               unitPrice: unitPrice,
+              customerNote: note,
+              clearCustomerNote: note == null,
             )
           : e;
     }).toList();

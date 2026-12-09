@@ -199,6 +199,11 @@ abstract final class AppStrings {
   static const String trySearchingBy =
       'Try searching by meal name, cuisine, or restaurant';
   static const String viewOptions = 'View options';
+  static const String itemPrepInstructionTitle = 'Preparation instruction';
+  static const String itemPrepInstructionSubtitle =
+      'Add item-specific notes like extra spicy, no onions, or sauce on the side.';
+  static const String itemPrepInstructionHint = 'e.g. Extra spicy, no onions';
+  static const String cartItemNotePrefix = 'Note: ';
   static const String updateCart = 'Update Cart';
   static const String inCart = 'In cart';
   static const String updatedInCart = 'updated in cart';

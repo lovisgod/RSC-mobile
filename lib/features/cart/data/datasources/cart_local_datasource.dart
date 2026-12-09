@@ -37,6 +37,7 @@ class CartLocalDatasource {
                   ),
                 )
                 .toList(),
+            customerNote: hive.customerNote,
           ),
         )
         .toList();
@@ -56,6 +57,7 @@ class CartLocalDatasource {
         ..unitPrice = item.unitPrice
         ..basePrice = item.basePrice
         ..quantity = item.quantity
+        ..customerNote = item.customerNote
         ..selectedModifiers = item.selectedModifiers
             .map(
               (m) => SelectedModifierHiveModel()

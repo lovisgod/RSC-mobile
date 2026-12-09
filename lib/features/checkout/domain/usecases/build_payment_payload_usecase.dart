@@ -139,8 +139,10 @@ class BuildPaymentPayloadUseCase {
               checkout.recipientPhone.isNotEmpty
           ? checkout.recipientPhone
           : null,
-      // Top-level preparation note — mirrors per-item customerNote for
-      // backends that read it at the order level.
+      // Single source of truth for kitchen instructions: the checkout field,
+      // which is pre-filled with each item's note ("Item: note") and editable
+      // there. Item notes are deliberately not also sent per line item
+      // (customerNote) so the kitchen doesn't receive them twice.
       preparationNote: checkout.preparationInstructions.isNotEmpty
           ? checkout.preparationInstructions
           : null,

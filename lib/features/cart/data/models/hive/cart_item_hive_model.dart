@@ -39,4 +39,9 @@ class CartItemHiveModel extends HiveObject {
 
   @HiveField(10)
   late String itemImageUrl;
+
+  /// Added after release — nullable so carts saved before this field
+  /// existed still load (missing field reads as null).
+  @HiveField(11)
+  String? customerNote;
 }
