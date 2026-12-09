@@ -26,15 +26,16 @@ class CartItemHiveModelAdapter extends TypeAdapter<CartItemHiveModel> {
       ..unitPrice = fields[6] as double
       ..basePrice = fields[7] as double
       ..quantity = fields[8] as int
-      ..selectedModifiers =
-          (fields[9] as List).cast<SelectedModifierHiveModel>()
-      ..itemImageUrl = fields[10] as String;
+      ..selectedModifiers = (fields[9] as List)
+          .cast<SelectedModifierHiveModel>()
+      ..itemImageUrl = fields[10] as String
+      ..customerNote = fields[11] as String?;
   }
 
   @override
   void write(BinaryWriter writer, CartItemHiveModel obj) {
     writer
-      ..writeByte(11)
+      ..writeByte(12)
       ..writeByte(0)
       ..write(obj.id)
       ..writeByte(1)
@@ -56,7 +57,9 @@ class CartItemHiveModelAdapter extends TypeAdapter<CartItemHiveModel> {
       ..writeByte(9)
       ..write(obj.selectedModifiers)
       ..writeByte(10)
-      ..write(obj.itemImageUrl);
+      ..write(obj.itemImageUrl)
+      ..writeByte(11)
+      ..write(obj.customerNote);
   }
 
   @override

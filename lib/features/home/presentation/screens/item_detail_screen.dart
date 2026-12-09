@@ -1,17 +1,24 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/constants/app_strings.dart';
+import '../../../../core/di/injection.dart';
 import '../../../../core/router/route_names.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_snackbar.dart';
 import '../../../../core/widgets/rsc_image.dart';
+import '../../../../core/widgets/shimmer_box.dart';
 import '../../../cart/domain/entities/cart_item_entity.dart';
 import '../../../cart/domain/entities/selected_modifier_entity.dart';
 import '../../../cart/presentation/cubit/cart_cubit.dart';
+import '../../../checkout/domain/entities/preparation_suggestion_entity.dart';
+import '../../../checkout/domain/usecases/get_preparation_suggestions_usecase.dart';
+import '../../../checkout/presentation/widgets/suggestion_chip.dart';
 import '../../../favorites/presentation/widgets/favorite_toggle_button.dart';
 import '../../../menu/domain/entities/menu_item.dart';
 import '../../../menu/domain/entities/outlet.dart';
@@ -41,6 +48,22 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
   late Map<String, Set<String>> _selectedIds;
   int _quantity = 1;
 
+  /// Item-specific preparation instruction, sent as the line's customerNote.
+  final _noteCtrl = TextEditingController();
+
+  /// Same limit the web app enforces on this field.
+  static const int _noteMaxLength = 240;
+
+  /// Preparation suggestions for this dish from
+  /// `/preparation-suggestions?outletId=&menuItemId=` — refined by what the
+  /// user types, same pattern as the checkout field.
+  List<PreparationSuggestionEntity> _suggestions = const [];
+  bool _isLoadingSuggestions = false;
+  Timer? _suggestionsDebounce;
+  static const Duration _suggestionsDebounceDuration = Duration(
+    milliseconds: 400,
+  );
+
   /// Set when this item is already in the cart; drives "Update Cart" mode.
   String? _editingCartItemId;
 
@@ -62,6 +85,7 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
     if (existing != null) {
       _editingCartItemId = existing.id;
       _quantity = existing.quantity;
+      _noteCtrl.text = existing.customerNote ?? '';
 
       // Pre-check modifiers from the existing cart item
       for (final sel in existing.selectedModifiers) {
@@ -73,6 +97,53 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
         }
       }
     }
+
+    if (_isPurchasable) {
+      _isLoadingSuggestions = true;
+      _loadSuggestions();
+    }
+  }
+
+  @override
+  void dispose() {
+    _suggestionsDebounce?.cancel();
+    _noteCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadSuggestions({String? query}) async {
+    final suggestions = await getIt<GetPreparationSuggestionsUsecase>()(
+      widget.outlet.id,
+      menuItemId: widget.menuItem.id,
+      q: query,
+    );
+    if (!mounted) return;
+    setState(() {
+      _suggestions = suggestions;
+      _isLoadingSuggestions = false;
+    });
+  }
+
+  /// Debounced so typing doesn't fire a request per keystroke. Under two
+  /// characters falls back to the unfiltered list for this dish.
+  void _onNoteChanged(String value) {
+    _suggestionsDebounce?.cancel();
+    final query = value.trim();
+    _suggestionsDebounce = Timer(_suggestionsDebounceDuration, () {
+      _loadSuggestions(query: query.length < 2 ? '' : query);
+    });
+  }
+
+  /// Appends a tapped suggestion to the note, comma-separated (same as the
+  /// checkout field), without exceeding the field's length limit.
+  void _appendSuggestion(String text) {
+    final existing = _noteCtrl.text.trim();
+    final combined = existing.isEmpty ? text : '$existing, $text';
+    if (combined.length > _noteMaxLength) return;
+    _noteCtrl.value = TextEditingValue(
+      text: combined,
+      selection: TextSelection.collapsed(offset: combined.length),
+    );
   }
 
   // ── Computed state ─────────────────────────────────────────────────────────
@@ -152,6 +223,7 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
         basePrice: widget.menuItem.price,
         quantity: _quantity,
         selectedModifiers: flat,
+        customerNote: CartItemEntity.normalizeNote(_noteCtrl.text),
       ),
     );
 
@@ -180,6 +252,7 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
       quantity: _quantity,
       selectedModifiers: flat,
       unitPrice: unitPrice,
+      customerNote: _noteCtrl.text,
     );
 
     AppSnackbar.show(
@@ -300,6 +373,19 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
                     ),
                   ],
 
+                  // Item-specific preparation instruction
+                  if (_isPurchasable) ...[
+                    const SizedBox(height: 8),
+                    _PrepInstructionField(
+                      controller: _noteCtrl,
+                      maxLength: _noteMaxLength,
+                      suggestions: _suggestions,
+                      isLoadingSuggestions: _isLoadingSuggestions,
+                      onSuggestionTap: _appendSuggestion,
+                      onChanged: _onNoteChanged,
+                    ),
+                  ],
+
                   const SizedBox(height: 100),
                 ],
               ),
@@ -354,7 +440,7 @@ class _ItemHeader extends StatelessWidget {
               width: double.infinity,
               height: 220,
               fallback: Container(
-                color: const Color(0xFFFFF3E0),
+                color: AppColors.imagePlaceholder,
                 child: Center(
                   child: Text(
                     MenuItemCard.emojiForItemName(item.name),
@@ -377,7 +463,7 @@ class _ItemHeader extends StatelessWidget {
                       width: 40,
                       height: 40,
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: AppColors.overlayButton,
                         shape: BoxShape.circle,
                         boxShadow: [
                           BoxShadow(
@@ -390,7 +476,7 @@ class _ItemHeader extends StatelessWidget {
                       child: const Icon(
                         Icons.arrow_back_ios_new_rounded,
                         size: 16,
-                        color: AppColors.navyDark,
+                        color: AppColors.textPrimary,
                       ),
                     ),
                   ),
@@ -398,7 +484,7 @@ class _ItemHeader extends StatelessWidget {
                     width: 40,
                     height: 40,
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: AppColors.overlayButton,
                       shape: BoxShape.circle,
                       boxShadow: [
                         BoxShadow(
@@ -440,7 +526,7 @@ class _AvailabilityBanner extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFEBEE),
+        color: AppColors.errorBackground,
         borderRadius: BorderRadius.circular(10),
       ),
       child: Row(
@@ -476,7 +562,7 @@ class _AllergenBanner extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFF8E7),
+        color: AppColors.primaryBackground,
         borderRadius: BorderRadius.circular(10),
       ),
       child: Row(
@@ -491,6 +577,124 @@ class _AllergenBanner extends StatelessWidget {
                 fontSize: 13,
                 color: AppColors.primary,
                 height: 1.4,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ── Preparation instruction ─────────────────────────────────────────────────
+
+class _PrepInstructionField extends StatelessWidget {
+  const _PrepInstructionField({
+    required this.controller,
+    required this.maxLength,
+    required this.suggestions,
+    required this.isLoadingSuggestions,
+    required this.onSuggestionTap,
+    required this.onChanged,
+  });
+
+  final TextEditingController controller;
+  final int maxLength;
+  final List<PreparationSuggestionEntity> suggestions;
+  final bool isLoadingSuggestions;
+  final ValueChanged<String> onSuggestionTap;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final border = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(12),
+      borderSide: const BorderSide(color: AppColors.inputBorder),
+    );
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+      decoration: BoxDecoration(
+        color: AppColors.background,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            AppStrings.itemPrepInstructionTitle,
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            AppStrings.itemPrepInstructionSubtitle,
+            style: TextStyle(
+              fontSize: 12,
+              color: AppColors.textSecondary,
+              height: 1.4,
+            ),
+          ),
+          const SizedBox(height: 12),
+          if (isLoadingSuggestions)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Row(
+                children: List.generate(
+                  3,
+                  (_) => const Padding(
+                    padding: EdgeInsets.only(right: 8),
+                    child: ShimmerBox(width: 80, height: 32, radius: 99),
+                  ),
+                ),
+              ),
+            )
+          else if (suggestions.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (final suggestion in suggestions)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: SuggestionChip(
+                          text: suggestion.text,
+                          onTap: () => onSuggestionTap(suggestion.text),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          TextField(
+            controller: controller,
+            onChanged: onChanged,
+            minLines: 3,
+            maxLines: 4,
+            maxLength: maxLength,
+            textCapitalization: TextCapitalization.sentences,
+            style: const TextStyle(fontSize: 14, color: AppColors.textPrimary),
+            decoration: InputDecoration(
+              hintText: AppStrings.itemPrepInstructionHint,
+              hintStyle: const TextStyle(
+                fontSize: 14,
+                color: AppColors.textHint,
+              ),
+              contentPadding: const EdgeInsets.all(14),
+              border: border,
+              enabledBorder: border,
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: const BorderSide(
+                  color: AppColors.inputBorderFocused,
+                  width: 1.5,
+                ),
               ),
             ),
           ),

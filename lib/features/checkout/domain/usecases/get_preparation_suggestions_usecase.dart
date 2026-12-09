@@ -8,6 +8,7 @@ class GetPreparationSuggestionsUsecase {
 
   Future<List<PreparationSuggestionEntity>> call(
     String outletId, {
+    String? menuItemId,
     String? q,
-  }) => _repository.getSuggestions(outletId, q: q);
+  }) => _repository.getSuggestions(outletId, menuItemId: menuItemId, q: q);
 }

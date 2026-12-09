@@ -364,7 +364,7 @@ class _CartItemRow extends StatelessWidget {
             height: 60,
             borderRadius: BorderRadius.circular(10),
             fallback: Container(
-              color: const Color(0xFFFFF3E0),
+              color: AppColors.imagePlaceholder,
               child: Center(
                 child: Text(
                   MenuItemCard.emojiForItemName(item.itemNameSnapshot),
@@ -396,6 +396,20 @@ class _CartItemRow extends StatelessWidget {
                     '+ ${item.selectedModifiers.map((m) => m.name).join(', ')}',
                     style: const TextStyle(
                       fontSize: 12,
+                      color: AppColors.textSecondary,
+                      height: 1.3,
+                    ),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+                if (item.customerNote != null) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    '${AppStrings.cartItemNotePrefix}${item.customerNote}',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontStyle: FontStyle.italic,
                       color: AppColors.textSecondary,
                       height: 1.3,
                     ),

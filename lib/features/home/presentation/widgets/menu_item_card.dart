@@ -47,7 +47,7 @@ class MenuItemCard extends StatelessWidget {
       height: 80,
       borderRadius: BorderRadius.circular(12),
       fallback: Container(
-        color: const Color(0xFFFFF3E0),
+        color: AppColors.imagePlaceholder,
         child: Center(
           child: Text(
             emojiForItemName(item.name),
@@ -57,107 +57,117 @@ class MenuItemCard extends StatelessWidget {
       ),
     );
 
-    return Opacity(
-      opacity: unavailable ? 0.5 : 1.0,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            // Thumbnail
-            unavailable
-                ? ColorFiltered(colorFilter: _greyscaleFilter, child: thumbnail)
-                : thumbnail,
-            const SizedBox(width: 12),
+    // Tapping anywhere on the card opens the item's options (same as the +
+    // button) so modifiers and preparation instructions are one tap away.
+    // The favourite and + buttons keep their own taps.
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: unavailable ? null : onAddTap,
+      child: Opacity(
+        opacity: unavailable ? 0.5 : 1.0,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              // Thumbnail
+              unavailable
+                  ? ColorFiltered(
+                      colorFilter: _greyscaleFilter,
+                      child: thumbnail,
+                    )
+                  : thumbnail,
+              const SizedBox(width: 12),
 
-            // Info
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    item.name,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: unavailable
-                          ? AppColors.textHint
-                          : AppColors.textPrimary,
-                      height: 1.3,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    item.description,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: unavailable
-                          ? AppColors.textHint
-                          : AppColors.textSecondary,
-                      height: 1.4,
-                    ),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    formatNaira(item.price),
-                    style: unavailable
-                        ? AppTextStyles.price.copyWith(
-                            color: AppColors.textHint,
-                          )
-                        : AppTextStyles.price,
-                  ),
-                  if (!item.isAvailable) ...[
-                    const SizedBox(height: 4),
-                    const Text(
-                      AppStrings.currentlyUnavailable,
+              // Info
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      item.name,
                       style: TextStyle(
-                        fontSize: 10,
+                        fontSize: 14,
                         fontWeight: FontWeight.w600,
-                        color: AppColors.error,
+                        color: unavailable
+                            ? AppColors.textHint
+                            : AppColors.textPrimary,
+                        height: 1.3,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      item.description,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: unavailable
+                            ? AppColors.textHint
+                            : AppColors.textSecondary,
+                        height: 1.4,
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      formatNaira(item.price),
+                      style: unavailable
+                          ? AppTextStyles.price.copyWith(
+                              color: AppColors.textHint,
+                            )
+                          : AppTextStyles.price,
+                    ),
+                    if (!item.isAvailable) ...[
+                      const SizedBox(height: 4),
+                      const Text(
+                        AppStrings.currentlyUnavailable,
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.error,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  FavoriteToggleButton(
+                    item: item,
+                    outletId: outletId,
+                    outletName: outletName,
+                  ),
+                  const SizedBox(height: 8),
+
+                  // Add button
+                  GestureDetector(
+                    onTap: unavailable ? null : onAddTap,
+                    child: Container(
+                      width: 32,
+                      height: 32,
+                      decoration: BoxDecoration(
+                        color: unavailable
+                            ? AppColors.neutralGray
+                            : AppColors.navy,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        unavailable ? Icons.block : Icons.add,
+                        color: Colors.white,
+                        size: unavailable ? 16 : 18,
                       ),
                     ),
-                  ],
+                  ),
                 ],
               ),
-            ),
-            const SizedBox(width: 8),
-
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                FavoriteToggleButton(
-                  item: item,
-                  outletId: outletId,
-                  outletName: outletName,
-                ),
-                const SizedBox(height: 8),
-
-                // Add button
-                GestureDetector(
-                  onTap: unavailable ? null : onAddTap,
-                  child: Container(
-                    width: 32,
-                    height: 32,
-                    decoration: BoxDecoration(
-                      color: unavailable
-                          ? AppColors.neutralGray
-                          : AppColors.navy,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      unavailable ? Icons.block : Icons.add,
-                      color: Colors.white,
-                      size: unavailable ? 16 : 18,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

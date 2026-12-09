@@ -105,8 +105,15 @@ abstract final class AppColors {
   static const Color success = rscSuccess;
   static const Color warning = Color(0xFFFB8C00);
 
-  /// Pale orange badge background — e.g. the PENDING_PAYMENT status pill.
-  static const Color warningLight = Color(0xFFFFF3E0);
+  /// Orange badge wash — e.g. the PENDING_PAYMENT status pill. A low-opacity
+  /// tint of [warning] so it reads on the dark surfaces.
+  static const Color warningLight = Color(0x29FB8C00);
+
+  /// Red wash behind error/unavailable banners.
+  static const Color errorBackground = Color(0x29F08070);
+
+  /// Brand-orange wash behind info notes such as the allergen banner.
+  static const Color primaryBackground = Color(0x29FF8200);
   static const Color info = Color(0xFF2196F3);
 
   /// Neutral badge background — e.g. a PENDING sub-order status chip.
@@ -126,6 +133,15 @@ abstract final class AppColors {
 
   static const Color divider = rscLine;
   static const Color shimmer = rscLine;
+
+  /// Shimmer sweep highlight — a step lighter than [shimmer], not white.
+  static const Color shimmerHighlight = Color(0xFF56605A);
+
+  /// Background behind the emoji fallback when a dish has no photo.
+  static const Color imagePlaceholder = Color(0xFF2A2319);
+
+  /// Round floating buttons (back / favourite) drawn over hero images.
+  static const Color overlayButton = rscFieldSurfaceDark;
 
   // ─── Rating ───────────────────────────────────────────
   static const Color starRating = rscBrand;

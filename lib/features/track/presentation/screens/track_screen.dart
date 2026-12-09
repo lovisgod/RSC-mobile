@@ -321,20 +321,15 @@ class _SocketStatusIndicatorState extends State<_SocketStatusIndicator> {
       builder: (context, isConnected, _) {
         final hasLiveSignal = _hasLiveSignal(isConnected);
         final color = hasLiveSignal ? AppColors.success : AppColors.textHint;
-        return Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 6,
-              height: 6,
-              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-            ),
-            const SizedBox(width: 4),
-            Text(
-              hasLiveSignal ? AppStrings.live : AppStrings.reconnecting,
-              style: TextStyle(fontSize: 10, color: color),
-            ),
-          ],
+        // Dot only — green when live, grey while reconnecting. The label is
+        // kept for screen readers and long-press.
+        return Tooltip(
+          message: hasLiveSignal ? AppStrings.live : AppStrings.reconnecting,
+          child: Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+          ),
         );
       },
     );

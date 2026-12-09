@@ -65,6 +65,7 @@ class ReorderUseCase {
                 ),
               )
               .toList(),
+          customerNote: CartItemEntity.normalizeNote(reorderItem.customerNote),
         ),
       );
     }

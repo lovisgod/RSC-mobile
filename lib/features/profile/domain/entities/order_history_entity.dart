@@ -106,15 +106,11 @@ class OrderHistoryEntity {
     );
   }
 
-  /// "RSC-fe1c320b-08ab-..." → "#RSC-FE1C320B" (first 8 chars after "RSC-").
+  /// "1e5abdec-3bb3-..." → "#1E5ABDEC" — first 8 chars of the order id,
+  /// matching how the web app labels orders.
   String get displayOrderId {
-    final withoutPrefix = paymentReference.startsWith('RSC-')
-        ? paymentReference.substring(4)
-        : paymentReference;
-    final shortened = withoutPrefix.length > 8
-        ? withoutPrefix.substring(0, 8)
-        : withoutPrefix;
-    return '#RSC-${shortened.toUpperCase()}';
+    final shortened = id.length > 8 ? id.substring(0, 8) : id;
+    return '#${shortened.toUpperCase()}';
   }
 
   String get firstItemSummary {

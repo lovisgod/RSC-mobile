@@ -15,6 +15,7 @@ class PreparationSuggestionsRepositoryImpl
   @override
   Future<List<PreparationSuggestionEntity>> getSuggestions(
     String outletId, {
+    String? menuItemId,
     String? q,
   }) async {
     try {
@@ -22,6 +23,7 @@ class PreparationSuggestionsRepositoryImpl
         ApiConstants.preparationSuggestions,
         queryParameters: {
           'outletId': outletId,
+          'menuItemId': ?menuItemId,
           if (q != null && q.isNotEmpty) 'q': q,
         },
       );

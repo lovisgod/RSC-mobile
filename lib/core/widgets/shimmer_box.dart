@@ -21,7 +21,7 @@ class ShimmerBox extends StatelessWidget {
   Widget build(BuildContext context) {
     return Shimmer.fromColors(
       baseColor: AppColors.shimmer,
-      highlightColor: const Color(0xFFF5F5F5),
+      highlightColor: AppColors.shimmerHighlight,
       child: Container(
         height: height,
         width: width,

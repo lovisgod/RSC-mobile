@@ -21,7 +21,7 @@ class DefaultFirebaseOptions {
     FirebaseOptions(
       apiKey: 'AIzaSyCJwN3pGhzYABadcPuJdVi0ZgalCX1NyMk',
       appId: '1:254265809328:android:'
-        'f8db7a5b11539de0d29e75',
+        'f11e4bbf0c5f98cdd29e75',
       messagingSenderId: '254265809328',
       projectId: 'rsc-project-500321',
       storageBucket:

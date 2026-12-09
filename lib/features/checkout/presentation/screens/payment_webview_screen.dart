@@ -83,7 +83,10 @@ class _PaymentWebViewScreenState extends State<PaymentWebViewScreen> {
     _hasClosed = true;
     debugPrint('[RSC Payment] ⚠️ WebView closed manually by user');
     debugPrint('[RSC Payment] Verifying with reference: ${widget.reference}');
-    context.read<PaymentCubit>().verifyPaymentResult(widget.reference);
+    context.read<PaymentCubit>().verifyPaymentResult(
+      widget.reference,
+      userClosed: true,
+    );
   }
 
   @override
