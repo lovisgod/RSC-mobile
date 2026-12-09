@@ -278,7 +278,7 @@ class _Header extends StatelessWidget {
                     width: 40,
                     height: 40,
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: AppColors.overlayButton,
                       shape: BoxShape.circle,
                       boxShadow: [
                         BoxShadow(
@@ -291,7 +291,7 @@ class _Header extends StatelessWidget {
                     child: const Icon(
                       Icons.arrow_back_ios_new_rounded,
                       size: 16,
-                      color: AppColors.navyDark,
+                      color: AppColors.textPrimary,
                     ),
                   ),
                 ),

@@ -318,7 +318,7 @@ class DailySpecialCard extends StatelessWidget {
                     height: _circleSize,
                     fit: BoxFit.cover,
                     fallback: Container(
-                      color: const Color(0xFFFFF3E0),
+                      color: AppColors.imagePlaceholder,
                       alignment: Alignment.center,
                       child: Text(
                         MenuItemCard.emojiForItemName(

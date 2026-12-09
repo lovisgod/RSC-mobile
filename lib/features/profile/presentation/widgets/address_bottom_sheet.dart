@@ -26,7 +26,7 @@ class AddressBottomSheet extends StatefulWidget {
     return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -388,8 +388,11 @@ class _LabelChip extends StatelessWidget {
           margin: const EdgeInsets.symmetric(horizontal: 4),
           padding: const EdgeInsets.symmetric(vertical: 10),
           decoration: BoxDecoration(
-            color: isSelected ? AppColors.navy : AppColors.background,
+            color: isSelected ? AppColors.navy : AppColors.rscFieldSurfaceDark,
             borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: isSelected ? AppColors.navy : AppColors.inputBorder,
+            ),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,

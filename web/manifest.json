@@ -1,6 +1,6 @@
 {
-    "name": "rsc_mobile",
-    "short_name": "rsc_mobile",
+    "name": "DineOut NG",
+    "short_name": "DineOut NG",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",

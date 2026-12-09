@@ -161,7 +161,7 @@ class _FavoriteItemCard extends StatelessWidget {
             height: 72,
             borderRadius: BorderRadius.circular(12),
             fallback: Container(
-              color: const Color(0xFFFFF3E0),
+              color: AppColors.imagePlaceholder,
               child: Center(
                 child: Text(
                   MenuItemCard.emojiForItemName(item.name),
