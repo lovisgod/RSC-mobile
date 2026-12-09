@@ -1,0 +1,6 @@
+# Copy to android/key.properties (gitignored) and fill in real values.
+# storeFile is resolved relative to android/app/, or use an absolute path.
+storeFile=/Users/<you>/dineout-customer-upload.jks
+storePassword=<keystore password>
+keyAlias=upload
+keyPassword=<key password>
