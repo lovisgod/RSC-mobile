@@ -22,7 +22,7 @@ abstract class ProfileRemoteDataSource {
     VerifyProfileChangeRequestModel request,
   );
   Future<void> deactivateAccount();
-  Future<void> deleteAccount(String userId);
+  Future<void> deleteAccount();
 }
 
 class ProfileRemoteDataSourceImpl implements ProfileRemoteDataSource {
@@ -115,11 +115,9 @@ class ProfileRemoteDataSourceImpl implements ProfileRemoteDataSource {
   }
 
   @override
-  Future<void> deleteAccount(String userId) async {
+  Future<void> deleteAccount() async {
     try {
-      await _client.dio.delete(
-        ApiConstants.deleteAccount.replaceAll('{id}', userId),
-      );
+      await _client.dio.delete(ApiConstants.deleteAccount);
     } on DioException catch (e) {
       throw _mapError(e);
     }

@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/constants/app_strings.dart';
+import '../../../../core/router/route_names.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../core/widgets/app_button.dart';
@@ -172,13 +173,24 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         _handleRedirectPayment(context, state.initiateResult, state.reference);
         break;
       case PaymentStatus.success:
-        context.read<ShellBloc>().add(const ShellTabChanged(3));
-        context.pop();
+        context.read<ShellBloc>().add(const ShellTabChanged(ShellTab.orders));
+        final orderId = state.initiateResult?.masterOrderId;
+        context.go(
+          RouteNames.track,
+          extra: orderId == null || orderId.isEmpty ? null : orderId,
+        );
         break;
       case PaymentStatus.cancelled:
         AppSnackbar.show(
           context,
           message: AppStrings.paymentCancelled,
+          backgroundColor: AppColors.navy,
+        );
+        break;
+      case PaymentStatus.unconfirmed:
+        AppSnackbar.show(
+          context,
+          message: AppStrings.paymentUnconfirmed,
           backgroundColor: AppColors.navy,
         );
         break;

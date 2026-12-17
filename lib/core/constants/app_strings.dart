@@ -1,9 +1,9 @@
 abstract final class AppStrings {
   // ─── Bottom nav tab labels ────────────────────────────────────────────────
   static const String tabHome = 'Home';
-  static const String tabFavorites = 'Favorites';
+  static const String tabOrders = 'Orders';
+  static const String tabMyItems = 'My Items';
   static const String tabCart = 'Cart';
-  static const String tabTrack = 'Track';
   static const String tabProfile = 'Profile';
 
   // ─── App drawer ───────────────────────────────────────────────────────────
@@ -122,15 +122,34 @@ abstract final class AppStrings {
   static const String items = 'items';
 
   // ─── Order History ────────────────────────────────────────────────────────
+  static const String signInToSeeOrders = 'Sign in to see your orders';
+  static const String signInToSeeOrdersSubtitle =
+      'Your active and past orders will show up here';
+  static const String signIn = 'Sign In';
   static const String seeAllOrders = 'See All →';
   static const String orderDetails = 'Order Details';
   static const String orderIdLabel = 'ORDER ID';
   static const String deliveredAndComplete = 'Delivered & Complete ✅';
   static const String reorderEntireOrder = 'Re-order this entire order 🔄';
   static const String itemsOrdered = 'ITEMS ORDERED';
+  static const String ordersSubtitle =
+      'Track active deliveries or browse your order history.';
+  static const String ordersActive = 'Active';
+  static const String ordersCompleted = 'Completed';
+  static const String ordersCancelled = 'Cancelled';
+  static const String noActiveOrdersYet = 'No active orders';
+  static const String noCompletedOrders = 'No completed orders yet';
+  static const String noCancelledOrders = 'No cancelled orders';
+  static const String orderPrefix = 'Order';
+  static const String makePayment = 'Make payment';
+  static const String refund = 'Refund';
+  static const String refundAmountLabel = 'Refund amount:';
+  static const String deliveryCodeLabel = 'Delivery code:';
+  static const String deliveryMode = 'Delivery';
+  static const String takeoutMode = 'Takeout';
   static const String noOrdersYet = 'No orders yet';
   static const String startOrdering = 'Start ordering from Dineout NG Kitchens';
-  static const String reorder = 'Re-order';
+  static const String reorder = 'Reorder';
   static const String trackOrder = 'Track';
   static const String trackOrderCta = 'Track Order 🛵';
   static const String itemsAddedToCart =
@@ -168,6 +187,8 @@ abstract final class AppStrings {
   static const String kitchenIsPreparingMeals =
       'Kitchen is preparing your meals';
   static const String orderReady = 'Your order is ready for pickup';
+  static const String orderReadyForRider =
+      'Your order is ready and waiting for a rider';
   static const String riderOnTheWay = 'Your rider is heading to you';
   static const String enjoyYourMeal = 'Enjoy your meal!';
   static const String orderCancelled = 'Order Cancelled';
@@ -181,6 +202,15 @@ abstract final class AppStrings {
       'Sign in to track your active deliveries in real time';
   static const String signInToTrack = 'Sign In to Track';
   static const String kitchenBreakdowns = 'KITCHEN BREAKDOWNS';
+  static const String receiptStatus = 'STATUS';
+  static const String receiptFulfillment = 'FULFILLMENT';
+  static const String receiptTotal = 'ORDER TOTAL';
+  static const String receiptDelivery = 'Delivery';
+  static const String receiptTakeout = 'Takeout';
+  static const String paymentSummary = 'PAYMENT SUMMARY';
+  static const String serviceCharge = 'Service charge';
+  static const String discountLabel = 'Discount';
+  static const String receiptPreparationTime = 'Estimated preparation time';
   static const String deliveryHandoffCode = 'DELIVERY HANDOFF CODE';
   static const String deliveryCodeCopied = 'Delivery code copied';
   static const String shareDeliveryCode =
@@ -285,12 +315,11 @@ abstract final class AppStrings {
   static const String statusConfirmed = 'Confirmed';
   static const String statusPreparing = 'Preparing';
   static const String statusDispatched = 'Dispatched';
-  static const String statusReady = 'Ready';
-  static const String statusPendingPayment = 'Pending Payment';
-  static const String statusAlmostReady = 'Almost Ready';
-  static const String statusOnTheWay = 'On the Way';
-  static const String statusDeliveredBadge = 'Delivered ✅';
-  static const String payNow = 'Pay Now 💳';
+  static const String statusReady = 'Ready for pickup';
+  static const String statusPendingPayment = 'Pending payment';
+  static const String statusAlmostReady = 'Almost ready';
+  static const String statusOutForDelivery = 'Out for delivery';
+  static const String statusPartiallyFulfilled = 'Partially fulfilled';
   static const String completePaymentToConfirm =
       'Complete payment to confirm your order';
 
@@ -386,8 +415,9 @@ abstract final class AppStrings {
   static const String preparingPayment = 'Preparing your payment...';
   static const String verifyingPayment = 'Verifying your payment...';
   static const String paymentCancelled = 'Payment cancelled.';
-  static const String couldNotVerifyPayment =
-      'Could not verify payment. Please check your order history.';
+  static const String paymentUnconfirmed =
+      "We couldn't confirm your payment yet. Check your orders before paying "
+      'again.';
   static const String securePayment = 'Secure Payment';
   static const String loadingPaymentPage = 'Loading payment page...';
 
@@ -488,6 +518,12 @@ abstract final class AppStrings {
   static const String skip = 'Skip';
   static const String thanksForFeedback = '✓ Thanks for your feedback!';
   static const String addComment = 'Add a comment (optional)';
+  static const String ratingFailed =
+      'Some ratings could not be sent. Please try again.';
+  static const String yourLastOrder = 'YOUR LAST ORDER';
+  static const String howWereYourMeals = 'How were your meals?';
+  static const String rateMeals = 'Rate meals';
+  static const String notNow = 'Not now';
 
   // ─── Refunds ──────────────────────────────────────────────────────────────
   static const String requestRefund = 'Request Refund';

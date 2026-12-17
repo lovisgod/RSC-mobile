@@ -8,6 +8,10 @@ abstract final class RouteNames {
   static const String promoDetail = '/promos/:promoId';
   static const String itemDetail = '/outlet/:outletId/item/:itemId';
   static const String orderHistory = '/profile/orders';
+
+  /// Nested under the shell route: `go` opens it with the shell underneath,
+  /// so Back always has somewhere to return to. Optional `extra`: order id.
+  static const String track = '/track';
   static const String orderDetails = '/profile/orders/details';
 
   static const String forgotPassword = '/forgot-password';

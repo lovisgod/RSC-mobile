@@ -9,12 +9,14 @@ class RatingCubit extends Cubit<RatingState> {
 
   final RateMenuItemUsecase _rateMenuItemUsecase;
 
-  Future<void> submitRating(
+  /// Returns whether the rating is saved (now or earlier this session).
+  Future<bool> submitRating(
+    String orderId,
     String menuItemId,
     int rating, {
     String? comment,
   }) async {
-    if (state.ratedItemIds.contains(menuItemId)) return;
+    if (state.isRated(orderId, menuItemId)) return true;
 
     emit(state.copyWith(isSubmitting: true, clearError: true));
     try {
@@ -23,11 +25,16 @@ class RatingCubit extends Cubit<RatingState> {
         state.copyWith(
           isSubmitting: false,
           isSubmitted: true,
-          ratedItemIds: [...state.ratedItemIds, menuItemId],
+          ratedItemKeys: {
+            ...state.ratedItemKeys,
+            RatingState.itemKey(orderId, menuItemId),
+          },
         ),
       );
+      return true;
     } on AuthException catch (e) {
       emit(state.copyWith(isSubmitting: false, error: e.message));
+      return false;
     } catch (_) {
       emit(
         state.copyWith(
@@ -35,6 +42,7 @@ class RatingCubit extends Cubit<RatingState> {
           error: 'Failed to submit rating. Please try again.',
         ),
       );
+      return false;
     }
   }
 }

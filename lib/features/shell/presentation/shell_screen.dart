@@ -12,9 +12,8 @@ import '../../home/presentation/bloc/home_event.dart';
 import '../../home/presentation/screens/home_screen.dart';
 import '../../profile/presentation/cubit/profile_cubit.dart';
 import '../../profile/presentation/cubit/profile_state.dart';
+import '../../profile/presentation/screens/order_history_screen.dart';
 import '../../profile/presentation/screens/profile_screen.dart';
-import '../../track/presentation/cubit/track_cubit.dart';
-import '../../track/presentation/screens/track_screen.dart';
 import 'bloc/shell_bloc.dart';
 import 'bloc/shell_event.dart';
 import 'bloc/shell_state.dart';
@@ -36,12 +35,9 @@ class ShellScreen extends StatelessWidget {
                     getIt<HomeBloc>()..add(const HomeFetchRequested()),
                 child: const HomeScreen(),
               ),
-              const FavoritesScreen(),
+              const OrderHistoryScreen(isTab: true),
               const CartScreen(),
-              BlocProvider.value(
-                value: getIt<TrackCubit>(),
-                child: const TrackScreen(),
-              ),
+              const FavoritesScreen(),
               state.isAuthenticated
                   ? const ProfileScreen()
                   : const AuthFlowScreen(),

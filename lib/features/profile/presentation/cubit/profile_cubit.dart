@@ -164,7 +164,7 @@ class ProfileCubit extends Cubit<ProfileState> {
 
     emit(state.copyWith(isDeleting: true, error: null));
     try {
-      await _deleteAccountUsecase(userId);
+      await _deleteAccountUsecase();
 
       try {
         await _cookieJar.deleteAll();

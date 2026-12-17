@@ -182,7 +182,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     try {
       await _cookieJar.deleteAll();
     } catch (_) {}
-    await _localStorage.clearAll();
+    await _localStorage.clearSession();
     emit(const LogoutSuccess());
   }
 
@@ -195,7 +195,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     try {
       await _cookieJar.deleteAll();
     } catch (_) {}
-    await _localStorage.clearAll();
+    await _localStorage.clearSession();
     emit(const LogoutSuccess());
   }
 

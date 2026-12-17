@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 
-import '../../../../core/constants/app_constants.dart';
+import '../../../../core/config/app_config.dart';
 import '../../../../core/constants/app_strings.dart';
 import '../../../../core/utils/id_generator.dart';
 import '../../../cart/domain/entities/cart_entity.dart';
@@ -15,7 +15,9 @@ import '../enums/delivery_mode.dart';
 /// request body. All ids forwarded here (menuItemId, modifierId) are the real
 /// backend UUIDs already stored on the cart entities.
 class BuildPaymentPayloadUseCase {
-  const BuildPaymentPayloadUseCase();
+  const BuildPaymentPayloadUseCase(this._config);
+
+  final AppConfig _config;
 
   // Backend enum values for deliveryMode.
   static const String _modeDelivery = 'DELIVERY';
@@ -130,7 +132,7 @@ class BuildPaymentPayloadUseCase {
       discountMinor: discountMinor,
       platformCommissionMinor: platformCommissionMinor,
       totalMinor: totalMinor,
-      returnUrl: AppConstants.paymentReturnUrl,
+      returnUrl: _config.paymentRedirectBase,
       idempotencyKey: IdGenerator.uuidV4(),
       // Only send recipientPhone when ordering for someone else and the
       // field is non-empty; null suppresses the key from the JSON body.

@@ -60,6 +60,7 @@ import '../../features/profile/presentation/cubit/order_history_cubit.dart';
 import '../../features/favorites/presentation/cubit/favorites_cubit.dart';
 import '../../features/profile/presentation/cubit/profile_cubit.dart';
 import '../../features/profile/presentation/cubit/rating_cubit.dart';
+import '../../features/profile/presentation/cubit/rating_prompt_cubit.dart';
 import '../../features/track/domain/usecases/get_rider_location_usecase.dart';
 import '../../features/track/domain/usecases/stream_rider_location_usecase.dart';
 import '../../features/track/presentation/cubit/track_cubit.dart';
@@ -163,7 +164,7 @@ Future<void> configureDependencies(AppConfig appConfig) async {
   );
 
   // ── Realtime socket ──────────────────────────────────────────────────────────
-  getIt.registerSingleton<SocketService>(SocketService(getIt<AppConfig>()));
+  getIt.registerSingleton<SocketService>(SocketService(getIt<AppConfig>(), cookieJar));
 
   // ── Auth data layer ────────────────────────────────────────────────────────
   getIt
@@ -236,10 +237,17 @@ Future<void> configureDependencies(AppConfig appConfig) async {
     ..registerLazySingleton<RateMenuItemUsecase>(
       () => RateMenuItemUsecase(getIt<RatingRepository>()),
     )
-    // Singleton — ratedItemIds must survive across screens for the whole
+    // Singleton — ratedItemKeys must survive across screens for the whole
     // session so an item is never rated twice.
     ..registerLazySingleton<RatingCubit>(
       () => RatingCubit(getIt<RateMenuItemUsecase>()),
+    )
+    ..registerLazySingleton<RatingPromptCubit>(
+      () => RatingPromptCubit(
+        getIt<GetOrdersUseCase>(),
+        getIt<GetOrderByIdUseCase>(),
+        getIt<LocalStorage>(),
+      ),
     );
 
   // ── Refund requests ────────────────────────────────────────────────────────
@@ -430,16 +438,17 @@ Future<void> configureDependencies(AppConfig appConfig) async {
         getIt<SocketService>(),
         getIt<StreamRiderLocationUsecase>(),
         getIt<LocalStorage>(),
+        getIt<RatingPromptCubit>(),
       ),
     );
 
   // ── Checkout feature ────────────────────────────────────────────────────────
   getIt
     ..registerLazySingleton<PaymentRepository>(
-      () => PaymentRepositoryImpl(getIt<DioClient>()),
+      () => PaymentRepositoryImpl(getIt<DioClient>(), getIt<AppConfig>()),
     )
     ..registerLazySingleton<BuildPaymentPayloadUseCase>(
-      () => const BuildPaymentPayloadUseCase(),
+      () => BuildPaymentPayloadUseCase(getIt<AppConfig>()),
     )
     ..registerLazySingleton<CalculateDeliveryFeeUseCase>(
       () => const CalculateDeliveryFeeUseCase(),
@@ -483,6 +492,7 @@ Future<void> configureDependencies(AppConfig appConfig) async {
         getIt<GetPlatformChargesUseCase>(),
         getIt<VerifyPaymentUseCase>(),
         getIt<RetryPaymentUseCase>(),
+        getIt<GetOrderByIdUseCase>(),
       ),
     );
 

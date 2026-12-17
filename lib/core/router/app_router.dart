@@ -37,6 +37,8 @@ import '../../features/profile/presentation/screens/order_details_screen.dart';
 import '../../features/profile/presentation/screens/order_history_screen.dart';
 import '../../features/profile/presentation/screens/profile_verify_otp_screen.dart';
 import '../../features/shell/presentation/shell_screen.dart';
+import '../../features/track/presentation/cubit/track_cubit.dart';
+import '../../features/track/presentation/screens/track_screen.dart';
 import '../../main.dart';
 import '../di/injection.dart';
 
@@ -56,6 +58,17 @@ final GoRouter appRouter = GoRouter(
       path: '/',
       name: 'shell',
       builder: (context, state) => const ShellScreen(),
+      routes: [
+        // ── Order tracking — full screen, no bottom nav ──────────────────────
+        GoRoute(
+          path: 'track',
+          name: 'track',
+          builder: (context, state) => BlocProvider.value(
+            value: getIt<TrackCubit>(),
+            child: TrackScreen(orderId: state.extra as String?),
+          ),
+        ),
+      ],
     ),
 
     // ── Outlet detail — full screen, no bottom nav ───────────────────────────

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:cookie_jar/cookie_jar.dart';
 import 'package:flutter/foundation.dart';
 import 'package:socket_io_client/socket_io_client.dart' as sio;
 
@@ -9,12 +10,18 @@ import '../config/app_config.dart';
 /// Thin wrapper around a single socket.io connection to the realtime
 /// namespace. Registered as a SINGLETON — the whole app shares one socket.
 ///
-/// Auth is via the HttpOnly session cookie already attached by DioClient's
-/// cookie jar (`withCredentials: true`), so no token handling here.
+/// Order rooms require a login. Outside a browser nothing attaches the session
+/// cookie to the handshake, so it is read from DioClient's cookie jar and sent
+/// as a header on every connection attempt.
 class SocketService {
-  SocketService(AppConfig appConfig) : _baseUrl = appConfig.baseUrl;
+  SocketService(this._config, this._cookieJar);
 
-  final String _baseUrl;
+  final AppConfig _config;
+  final CookieJar _cookieJar;
+
+  /// Handed to socket.io once and updated in place, so reconnects pick up a
+  /// renewed session.
+  final Map<String, dynamic> _headers = {};
   sio.Socket? _socket;
   bool _isConnected = false;
   final Set<String> _activeRooms = {};
@@ -59,22 +66,21 @@ class SocketService {
     if (_socket != null) {
       _reconnectAttempts = 0;
       _reconnectTimer?.cancel();
-      _socket!.connect();
+      _open();
       return;
     }
 
     final options = sio.OptionBuilder()
         .setTransports(['websocket'])
-        .setExtraHeaders({})
-        .enableReconnection()
-        .setReconnectionAttempts(5)
-        .setReconnectionDelay(2000)
+        .setExtraHeaders(_headers)
+        // Opened by [_open] once the session cookie is loaded, and retried by
+        // [_scheduleReconnect].
+        .disableAutoConnect()
+        .disableReconnection()
         .enableForceNew()
         .build();
-    // HttpOnly cookie auth — no token needed in headers.
-    options['withCredentials'] = true;
 
-    _socket = sio.io('$_baseUrl/realtime', options);
+    _socket = sio.io('${_config.realtimeUrl}/realtime', options);
 
     _socket!.onConnect((_) {
       _isConnected = true;
@@ -111,20 +117,41 @@ class SocketService {
       if (_shouldReconnect) _scheduleReconnect();
     });
 
-    _socket!.onReconnect((_) {
-      _isConnected = true;
-      isConnectedNotifier.value = true;
-      debugPrint('[RSC Socket] Reconnected ✅');
-      _resubscribeActiveRooms();
-    });
+    _socket!.on(
+      'room:subscribed',
+      (data) => debugPrint('[RSC Socket] Room joined: $data'),
+    );
+    _socket!.on(
+      'room:error',
+      (data) => debugPrint('[RSC Socket] ⚠️ Room refused: $data'),
+    );
 
     _boundEvents.clear();
     for (final event in _listeners.keys) {
       _bindSocketListener(event);
     }
 
-    _socket!.connect();
+    _open();
     _startConnectivityListener();
+  }
+
+  Future<void> _open() async {
+    try {
+      final cookies = await _cookieJar.loadForRequest(
+        Uri.parse('${_config.baseUrl}/api/v1'),
+      );
+      _headers.remove('cookie');
+      if (cookies.isNotEmpty) {
+        _headers['cookie'] = cookies
+            .map((c) => '${c.name}=${c.value}')
+            .join('; ');
+      }
+    } catch (e) {
+      debugPrint('[RSC Socket] Could not read session cookie: $e');
+    }
+    // Logged out, or connected by another attempt, in the meantime.
+    if (!_shouldReconnect || _isConnected) return;
+    _socket?.connect();
   }
 
   bool _isAuthError(dynamic err) {
@@ -163,7 +190,7 @@ class SocketService {
     _reconnectTimer = Timer(delay, () {
       if (_shouldReconnect && !_isConnected) {
         debugPrint('[RSC Socket] Attempting reconnect...');
-        _socket?.connect();
+        _open();
       }
     });
   }
@@ -178,7 +205,7 @@ class SocketService {
         debugPrint('[RSC Socket] Network restored — reconnecting immediately');
         _reconnectAttempts = 0;
         _reconnectTimer?.cancel();
-        _socket?.connect();
+        _open();
       }
     });
   }
@@ -203,13 +230,14 @@ class SocketService {
   void subscribeToRoom(String room) {
     _activeRooms.add(room);
     if (!_isConnected) connect();
-    _socket?.emit('room:subscribe', {'room': room});
+    // Not connected yet: joined by [_resubscribeActiveRooms] on connect.
+    if (_isConnected) _socket?.emit('room:subscribe', {'room': room});
     debugPrint('[RSC Socket] Subscribed to: $room');
   }
 
   void unsubscribeFromRoom(String room) {
     _activeRooms.remove(room);
-    _socket?.emit('room:unsubscribe', {'room': room});
+    if (_isConnected) _socket?.emit('room:unsubscribe', {'room': room});
     debugPrint('[RSC Socket] Unsubscribed: $room');
   }
 

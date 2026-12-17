@@ -11,6 +11,27 @@ import '../../../../core/widgets/app_text_field.dart';
 import '../../domain/entities/order_history_entity.dart';
 import '../../domain/usecases/request_refund_usecase.dart';
 
+/// Opens the refund form for [order] and confirms once it is submitted.
+Future<void> showRefundRequestSheet(
+  BuildContext context,
+  OrderHistoryEntity order,
+) async {
+  final submitted = await showModalBottomSheet<bool>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    builder: (_) => RefundRequestBottomSheet(order: order),
+  );
+  if (submitted == true && context.mounted) {
+    AppSnackbar.show(
+      context,
+      message: AppStrings.refundSubmitted,
+      emoji: '',
+      backgroundColor: AppColors.navy,
+    );
+  }
+}
+
 /// Collects a refund reason and submits the request against the order's
 /// payment reference. Pops with `true` on success so the opener can show the
 /// confirmation snackbar.
@@ -43,7 +64,7 @@ class _RefundRequestBottomSheetState extends State<RefundRequestBottomSheet> {
       // amountMinor is the raw API value — already in minor units.
       await getIt<RequestRefundUsecase>()(
         widget.order.paymentReference,
-        widget.order.totalMinor,
+        widget.order.refundAmountMinor,
         _reason.trim(),
       );
       if (!mounted) return;
@@ -51,7 +72,11 @@ class _RefundRequestBottomSheetState extends State<RefundRequestBottomSheet> {
     } on AuthException catch (e) {
       if (!mounted) return;
       setState(() => _isSubmitting = false);
-      AppSnackbar.show(context, message: e.message, type: AppSnackbarType.error);
+      AppSnackbar.show(
+        context,
+        message: e.message,
+        type: AppSnackbarType.error,
+      );
     } catch (_) {
       if (!mounted) return;
       setState(() => _isSubmitting = false);
@@ -106,8 +131,11 @@ class _RefundRequestBottomSheetState extends State<RefundRequestBottomSheet> {
                 const SizedBox(height: 8),
                 Center(
                   child: Text(
-                    '${AppStrings.orderTotalLabel} '
-                    '${formatNaira(widget.order.total)}',
+                    widget.order.refundAmountMinor == widget.order.totalMinor
+                        ? '${AppStrings.orderTotalLabel} '
+                              '${formatNairaExact(widget.order.total)}'
+                        : '${AppStrings.refundAmountLabel} '
+                              '${formatNairaExact(widget.order.refundAmountMinor / 100)}',
                     style: const TextStyle(
                       fontSize: 13,
                       color: AppColors.textSecondary,

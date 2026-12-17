@@ -4,6 +4,9 @@ import '../../../track/domain/entities/rider_location_entity.dart';
 import 'line_item_entity.dart';
 import 'sub_order_entity.dart';
 
+/// Sections of the Orders page.
+enum OrderTab { active, completed, cancelled }
+
 class OrderHistoryEntity {
   final String id;
   final String paymentReference;
@@ -16,15 +19,20 @@ class OrderHistoryEntity {
   final double subtotal;
   final double deliveryFee;
   final double vat;
+  final double discount;
   final double total;
 
   /// Raw order total in minor units (kobo), exactly as the API sent it —
   /// refund requests must pass this through untouched.
   final int totalMinor;
 
+  /// Amount the API says can be refunded, in minor units (kobo).
+  final int refundableMinor;
+
   /// Preparation time in minutes, when the backend has estimated one.
   final int? preparationTime;
   final DateTime createdAt;
+  final DateTime? updatedAt;
   final List<SubOrderEntity> subOrders;
   final List<LineItemEntity> lineItems;
   final List<OrderEventEntity> events;
@@ -43,10 +51,13 @@ class OrderHistoryEntity {
     required this.subtotal,
     required this.deliveryFee,
     required this.vat,
+    this.discount = 0,
     required this.total,
     this.totalMinor = 0,
+    this.refundableMinor = 0,
     this.preparationTime,
     required this.createdAt,
+    this.updatedAt,
     required this.subOrders,
     required this.lineItems,
     this.events = const [],
@@ -60,10 +71,18 @@ class OrderHistoryEntity {
     'PENDING_PAYMENT',
     'PENDING',
     'CONFIRMED',
+    'PREPARING',
     'PARTIALLY_READY',
     'READY',
     'OUT_FOR_DELIVERY',
   };
+
+  /// Whatever else is in [total] — the service fee and platform charge, which
+  /// the API only reports as part of the total.
+  double get serviceCharge {
+    final rest = total + discount - subtotal - deliveryFee - vat;
+    return (rest * 100).round() / 100;
+  }
 
   bool get isActive => activeStatuses.contains(status.toUpperCase());
 
@@ -74,6 +93,36 @@ class OrderHistoryEntity {
       status.toUpperCase() == 'CANCELLED';
 
   bool get isDelivered => status.toUpperCase() == 'DELIVERED';
+
+  /// Some kitchens fulfilled their part and others didn't. Matched loosely,
+  /// but never confused with PARTIALLY_READY, which is still in progress.
+  bool get isPartiallyFulfilled {
+    final value = status.toUpperCase();
+    return value.startsWith('PARTIAL') && value != 'PARTIALLY_READY';
+  }
+
+  /// Only the undelivered part of a partially fulfilled order is refunded.
+  int get refundAmountMinor => isPartiallyFulfilled && refundableMinor > 0
+      ? refundableMinor
+      : totalMinor;
+
+  OrderTab get tab {
+    if (isDelivered) return OrderTab.completed;
+    if (isCancelled || isPartiallyFulfilled) return OrderTab.cancelled;
+    return OrderTab.active;
+  }
+
+  /// When the order was delivered, per its event timeline. Only meaningful
+  /// for delivered orders loaded with details; falls back to the last update.
+  DateTime get deliveredAt {
+    final times =
+        events
+            .where((e) => e.masterStatus.toUpperCase() == 'DELIVERED')
+            .map((e) => e.createdAt)
+            .toList()
+          ..sort();
+    return times.firstOrNull ?? updatedAt ?? createdAt;
+  }
 
   bool get isCancelled => status.toUpperCase() == 'CANCELLED';
 
@@ -94,10 +143,13 @@ class OrderHistoryEntity {
       subtotal: subtotal,
       deliveryFee: deliveryFee,
       vat: vat,
+      discount: discount,
       total: total,
       totalMinor: totalMinor,
+      refundableMinor: refundableMinor,
       preparationTime: preparationTime,
       createdAt: createdAt,
+      updatedAt: updatedAt,
       subOrders: subOrders ?? this.subOrders,
       lineItems: lineItems,
       events: events ?? this.events,

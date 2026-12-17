@@ -17,6 +17,8 @@ import '../../../shell/presentation/bloc/shell_event.dart';
 import '../../../track/presentation/cubit/track_cubit.dart';
 import '../../domain/entities/order_history_entity.dart';
 import '../cubit/order_history_cubit.dart';
+import '../cubit/order_history_state.dart';
+import 'refund_request_bottom_sheet.dart';
 
 class OrderHistoryCard extends StatefulWidget {
   const OrderHistoryCard({super.key, required this.order});
@@ -28,8 +30,6 @@ class OrderHistoryCard extends StatefulWidget {
 }
 
 class _OrderHistoryCardState extends State<OrderHistoryCard> {
-  static const _deliveryModeColor = Color(0xFF2196F3);
-
   bool _isTracking = false;
 
   /// Owned by this card, created only for PENDING_PAYMENT orders — the
@@ -102,6 +102,12 @@ class _OrderHistoryCardState extends State<OrderHistoryCard> {
           message: AppStrings.paymentCancelled,
           backgroundColor: AppColors.navy,
         );
+      case PaymentStatus.unconfirmed:
+        AppSnackbar.show(
+          context,
+          message: AppStrings.paymentUnconfirmed,
+          backgroundColor: AppColors.navy,
+        );
       case PaymentStatus.failed:
         AppSnackbar.show(
           context,
@@ -142,11 +148,7 @@ class _OrderHistoryCardState extends State<OrderHistoryCard> {
 
     if (trackCubit.state.error == null &&
         trackCubit.state.activeOrder != null) {
-      // Order History is pushed on top of the shell — leave it, otherwise the
-      // Track tab is selected underneath and the user sees nothing happen.
-      final shellBloc = context.read<ShellBloc>();
-      context.go(RouteNames.home);
-      shellBloc.add(const ShellTabChanged(3));
+      context.push(RouteNames.track);
     } else {
       AppSnackbar.show(
         context,
@@ -191,161 +193,22 @@ class _OrderHistoryCardState extends State<OrderHistoryCard> {
   @override
   Widget build(BuildContext context) {
     final order = widget.order;
-    final moreCount = order.additionalItemsCount;
-    final historyState = context.watch<OrderHistoryCubit>().state;
-    final isReorderingThis =
-        historyState.isReordering && historyState.reorderingOrderId == order.id;
+    final action = _buildAction(order);
 
     final card = GestureDetector(
       onTap: _handleCardTap,
       child: Container(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
           color: AppColors.surface,
-          borderRadius: BorderRadius.circular(14),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.05),
-              blurRadius: 8,
-              offset: const Offset(0, 2),
-            ),
-          ],
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: AppColors.rscInk),
         ),
-        child: Column(
+        child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // ── Top row: date + delivery mode + status badge ───────────────
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    formatDateTime(order.createdAt),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    color: _deliveryModeColor.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Text(
-                    order.deliveryMode,
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: _deliveryModeColor,
-                      letterSpacing: 0.4,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 6),
-                _StatusBadge(status: order.status),
-              ],
-            ),
-            const SizedBox(height: 10),
-
-            // ── First item ─────────────────────────────────────────────────
-            if (order.firstItemSummary.isNotEmpty)
-              Text(
-                order.firstItemSummary,
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-            if (moreCount > 0) ...[
-              const SizedBox(height: 2),
-              Text(
-                '+ $moreCount ${moreCount == 1 ? AppStrings.moreItemSuffix : AppStrings.moreItemsSuffix}',
-                style: const TextStyle(
-                  fontSize: 13,
-                  color: AppColors.textSecondary,
-                ),
-              ),
-            ],
-            const SizedBox(height: 10),
-
-            const Divider(height: 1, color: AppColors.divider),
-            const SizedBox(height: 10),
-
-            // ── Bottom row: grand total + status-specific actions ──────────
-            Row(
-              children: [
-                Text(
-                  formatNaira(order.total),
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.primary,
-                  ),
-                ),
-                if (order.isPendingPayment) ...[
-                  // Payment is the only sensible action here — no Track, no
-                  // Re-order until the order is actually paid for.
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: BlocBuilder<PaymentCubit, PaymentState>(
-                      bloc: _paymentCubit,
-                      builder: (context, pState) {
-                        final isBusy =
-                            pState.status == PaymentStatus.initiating ||
-                            pState.status == PaymentStatus.verifying;
-                        return _PillButton(
-                          label: AppStrings.payNow,
-                          backgroundColor: AppColors.primary,
-                          fontWeight: FontWeight.w700,
-                          isLoading: isBusy,
-                          expanded: true,
-                          onTap: _handlePayNow,
-                        );
-                      },
-                    ),
-                  ),
-                ] else ...[
-                  const Spacer(),
-                  if (order.status.toUpperCase() == 'CANCELLED')
-                    _PillButton(
-                      label: AppStrings.viewDetails,
-                      backgroundColor: AppColors.navy,
-                      isLoading: false,
-                      onTap: _handleCardTap,
-                    )
-                  else if (order.isActive) ...[
-                    _PillButton(
-                      label: AppStrings.trackOrder,
-                      leadingEmoji: '📍',
-                      backgroundColor: AppColors.primary,
-                      fontWeight: FontWeight.w700,
-                      isLoading: _isTracking,
-                      onTap: _handleTrack,
-                    ),
-                    const SizedBox(width: 8),
-                    _PillButton(
-                      label: AppStrings.reorder,
-                      backgroundColor: AppColors.navy,
-                      isLoading: isReorderingThis,
-                      onTap: _handleReorder,
-                    ),
-                  ] else
-                    _PillButton(
-                      label: AppStrings.reorder,
-                      backgroundColor: AppColors.navy,
-                      isLoading: isReorderingThis,
-                      onTap: _handleReorder,
-                    ),
-                ],
-              ],
-            ),
+            Expanded(child: _OrderInfo(order: order)),
+            if (action != null) ...[const SizedBox(width: 12), action],
           ],
         ),
       ),
@@ -361,147 +224,244 @@ class _OrderHistoryCardState extends State<OrderHistoryCard> {
       child: card,
     );
   }
+
+  /// The one thing the customer can do next: pay, track, reorder or ask for a
+  /// refund. Everything else is on the details screen (tap the card).
+  Widget? _buildAction(OrderHistoryEntity order) {
+    if (order.isPendingPayment) {
+      return BlocBuilder<PaymentCubit, PaymentState>(
+        bloc: _paymentCubit,
+        builder: (context, pState) => _ActionButton(
+          label: AppStrings.makePayment,
+          isLoading:
+              pState.status == PaymentStatus.initiating ||
+              pState.status == PaymentStatus.verifying,
+          onTap: _handlePayNow,
+        ),
+      );
+    }
+    if (order.isActive) {
+      return _ActionButton(
+        label: AppStrings.trackOrder,
+        isLoading: _isTracking,
+        onTap: _handleTrack,
+      );
+    }
+    return switch (order.tab) {
+      OrderTab.completed => BlocBuilder<OrderHistoryCubit, OrderHistoryState>(
+        builder: (context, state) => _ActionButton(
+          label: AppStrings.reorder,
+          isLoading: state.isReordering && state.reorderingOrderId == order.id,
+          onTap: _handleReorder,
+        ),
+      ),
+      OrderTab.cancelled => _ActionButton(
+        label: AppStrings.refund,
+        color: AppColors.error,
+        onTap: () => showRefundRequestSheet(context, order),
+      ),
+      // A status this app version doesn't know — details only.
+      OrderTab.active => null,
+    };
+  }
+}
+
+// ── Order info ──────────────────────────────────────────────────────────────
+
+class _OrderInfo extends StatelessWidget {
+  const _OrderInfo({required this.order});
+
+  final OrderHistoryEntity order;
+
+  @override
+  Widget build(BuildContext context) {
+    const secondary = TextStyle(fontSize: 13, color: AppColors.textSecondary);
+    final isTakeout = order.deliveryMode.toUpperCase() == 'TAKEOUT';
+    final showCode =
+        order.isActive &&
+        !order.isPendingPayment &&
+        order.deliveryCode.isNotEmpty;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(
+              '${AppStrings.orderPrefix} ${order.displayOrderId}',
+              style: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textPrimary,
+              ),
+            ),
+            _StatusBadge(order: order),
+          ],
+        ),
+        const SizedBox(height: 6),
+        Text(
+          formatNairaExact(order.total),
+          style: const TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w600,
+            color: AppColors.textPrimary,
+          ),
+        ),
+        if (!isTakeout && order.deliveryAddress.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          Text(
+            '→ ${order.deliveryAddress}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: secondary,
+          ),
+        ],
+        const SizedBox(height: 4),
+        Text(
+          '${isTakeout ? AppStrings.takeoutMode : AppStrings.deliveryMode}'
+          ' · ${formatShortDate(order.createdAt)}',
+          style: secondary,
+        ),
+        if (showCode) ...[
+          const SizedBox(height: 8),
+          Text(
+            '${AppStrings.deliveryCodeLabel} ${order.deliveryCode}',
+            style: secondary.copyWith(fontWeight: FontWeight.w700),
+          ),
+        ],
+      ],
+    );
+  }
 }
 
 // ── Status badge ────────────────────────────────────────────────────────────
 
 class _StatusBadge extends StatelessWidget {
-  const _StatusBadge({required this.status});
+  const _StatusBadge({required this.order});
 
-  final String status;
+  final OrderHistoryEntity order;
+
+  static const _grey = Color(0xFF6B7280);
+
+  /// Unknown status — show it readably rather than hide it.
+  String get _fallbackLabel {
+    final words = order.status.replaceAll('_', ' ').toLowerCase();
+    return words.isEmpty ? '' : words[0].toUpperCase() + words.substring(1);
+  }
 
   @override
   Widget build(BuildContext context) {
-    final (Color background, Color foreground, String label) = switch (status
-        .toUpperCase()) {
-      'PENDING_PAYMENT' => (
-        AppColors.warningLight,
-        AppColors.warning,
-        AppStrings.statusPendingPayment,
-      ),
-      'PENDING' => (
-        AppColors.neutralGray.withValues(alpha: 0.15),
-        AppColors.neutralGray,
-        AppStrings.statusPending,
-      ),
-      'CONFIRMED' => (
-        AppColors.info.withValues(alpha: 0.15),
-        AppColors.info,
-        AppStrings.statusConfirmed,
-      ),
-      'PARTIALLY_READY' => (
-        AppColors.warning.withValues(alpha: 0.15),
-        AppColors.warning,
-        AppStrings.statusAlmostReady,
-      ),
-      'READY' => (
-        AppColors.success.withValues(alpha: 0.15),
-        AppColors.success,
-        AppStrings.statusReady,
-      ),
-      'OUT_FOR_DELIVERY' => (
-        AppColors.navy.withValues(alpha: 0.15),
-        AppColors.navy,
-        AppStrings.statusOnTheWay,
-      ),
-      'DELIVERED' => (
-        AppColors.success.withValues(alpha: 0.15),
-        AppColors.success,
-        AppStrings.statusDeliveredBadge,
-      ),
-      'CANCELLED' => (
-        AppColors.error.withValues(alpha: 0.15),
-        AppColors.error,
-        AppStrings.statusCancelled,
-      ),
-      // Unknown status — show it raw rather than hide it.
-      _ => (
-        AppColors.neutralGray.withValues(alpha: 0.15),
-        AppColors.neutralGray,
-        status,
-      ),
-    };
+    final (Color color, String label) = order.isPartiallyFulfilled
+        ? (AppColors.error, AppStrings.statusPartiallyFulfilled)
+        : switch (order.status.toUpperCase()) {
+            'PENDING_PAYMENT' => (
+              AppColors.error,
+              AppStrings.statusPendingPayment,
+            ),
+            'PENDING' => (_grey, AppStrings.statusPending),
+            'CONFIRMED' => (AppColors.navyLight, AppStrings.statusConfirmed),
+            'PARTIALLY_READY' => (
+              AppColors.warning,
+              AppStrings.statusAlmostReady,
+            ),
+            'READY' => (AppColors.success, AppStrings.statusReady),
+            'OUT_FOR_DELIVERY' => (
+              AppColors.warning,
+              AppStrings.statusOutForDelivery,
+            ),
+            'DELIVERED' => (AppColors.navy, AppStrings.statusDelivered),
+            'CANCELLED' => (_grey, AppStrings.statusCancelled),
+            _ => (_grey, _fallbackLabel),
+          };
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: background,
+        color: color,
         borderRadius: BorderRadius.circular(99),
       ),
       child: Text(
         label,
-        style: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.bold,
-          color: foreground,
+        style: const TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: Colors.white,
         ),
       ),
     );
   }
 }
 
-// ── Pill button ────────────────────────────────────────────────────────────
+// ── Action button ───────────────────────────────────────────────────────────
 
-class _PillButton extends StatelessWidget {
-  const _PillButton({
+class _ActionButton extends StatelessWidget {
+  const _ActionButton({
     required this.label,
-    required this.backgroundColor,
-    required this.isLoading,
     required this.onTap,
-    this.leadingEmoji,
-    this.fontWeight = FontWeight.w600,
-    this.expanded = false,
+    this.isLoading = false,
+    this.color,
   });
 
   final String label;
-  final Color backgroundColor;
-  final bool isLoading;
   final VoidCallback onTap;
-  final String? leadingEmoji;
-  final FontWeight fontWeight;
+  final bool isLoading;
 
-  /// When true the pill fills its parent's width and centers its content
-  /// (e.g. the full-width "Pay Now" button).
-  final bool expanded;
+  /// Solid fill; the brand green-to-blue gradient when null.
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: isLoading ? null : onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        alignment: expanded ? Alignment.center : null,
-        decoration: BoxDecoration(
-          color: backgroundColor.withValues(alpha: isLoading ? 0.6 : 1),
-          borderRadius: BorderRadius.circular(20),
-        ),
-        child: isLoading
-            ? const SizedBox(
-                width: 14,
-                height: 14,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: Colors.white,
-                ),
-              )
-            : Row(
-                mainAxisSize: expanded ? MainAxisSize.max : MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  if (leadingEmoji != null) ...[
-                    Text(leadingEmoji!, style: const TextStyle(fontSize: 12)),
-                    const SizedBox(width: 4),
-                  ],
-                  Text(
+      child: Opacity(
+        opacity: isLoading ? 0.6 : 1,
+        child: Container(
+          height: 44,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          decoration: BoxDecoration(
+            color: color,
+            gradient: color != null
+                ? null
+                : const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [AppColors.navy, AppColors.navyLight],
+                  ),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Center(
+            widthFactor: 1,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                // Kept in the layout while loading so the width doesn't jump.
+                Visibility.maintain(
+                  visible: !isLoading,
+                  child: Text(
                     label,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: fontWeight,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
                       color: Colors.white,
                     ),
                   ),
-                ],
-              ),
+                ),
+                if (isLoading)
+                  const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

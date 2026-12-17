@@ -10,6 +10,7 @@ import '../constants/storage_keys.dart';
 import '../di/injection.dart';
 import '../network/dio_client.dart';
 import '../router/app_router.dart';
+import '../router/route_names.dart';
 import '../storage/local_storage.dart';
 import '../../features/shell/presentation/bloc/shell_bloc.dart';
 import '../../features/shell/presentation/bloc/shell_event.dart';
@@ -136,12 +137,19 @@ class NotificationService {
   Future<void> _handleNotificationTap(RemoteMessage message) async {
     final data = message.data;
     if (_isOrderNotification(data)) {
-      getIt<ShellBloc>().add(const ShellTabChanged(3));
-      appRouter.go('/');
-      await _refreshTrackedOrderForNotification(message);
+      _openTracking(_orderIdFromData(data));
     } else {
       appRouter.go('/');
     }
+  }
+
+  /// Opens the tracking page (which loads the order) over the Orders tab.
+  void _openTracking(String? orderId) {
+    getIt<ShellBloc>().add(const ShellTabChanged(ShellTab.orders));
+    appRouter.go(
+      RouteNames.track,
+      extra: orderId == null || orderId.isEmpty ? null : orderId,
+    );
   }
 
   Future<void> refreshTrackedOrderIfPendingNotification() async {
@@ -175,9 +183,7 @@ class NotificationService {
         final payload = response.payload;
         if (payload == null || !payload.startsWith('order:')) return;
         final orderId = payload.substring('order:'.length);
-        getIt<ShellBloc>().add(const ShellTabChanged(3));
-        appRouter.go('/');
-        _refreshTrackedOrder(orderId.isEmpty ? null : orderId);
+        _openTracking(orderId);
       },
     );
 

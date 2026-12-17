@@ -2,8 +2,8 @@ import 'dart:developer' as developer;
 
 import 'package:dio/dio.dart';
 
+import '../../../../core/config/app_config.dart';
 import '../../../../core/constants/api_constants.dart';
-import '../../../../core/constants/app_constants.dart';
 import '../../../../core/constants/app_strings.dart';
 import '../../../../core/errors/exceptions.dart';
 import '../../../../core/network/dio_client.dart';
@@ -16,9 +16,10 @@ import '../models/verify_payment_response_model.dart';
 import '../../domain/entities/platform_charges_entity.dart';
 
 class PaymentRepositoryImpl implements PaymentRepository {
-  const PaymentRepositoryImpl(this._client);
+  const PaymentRepositoryImpl(this._client, this._config);
 
   final DioClient _client;
+  final AppConfig _config;
 
   @override
   Future<InitiatePaymentResponseModel> initiatePayment(
@@ -101,7 +102,7 @@ class PaymentRepositoryImpl implements PaymentRepository {
     try {
       final response = await _client.dio.post(
         path,
-        data: {'returnUrl': AppConstants.paymentReturnUrl},
+        data: {'returnUrl': _config.paymentRedirectBase},
       );
 
       developer.log(

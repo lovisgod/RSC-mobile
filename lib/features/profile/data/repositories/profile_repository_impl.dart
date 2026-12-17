@@ -36,5 +36,5 @@ class ProfileRepositoryImpl implements ProfileRepository {
   Future<void> deactivateAccount() => _remote.deactivateAccount();
 
   @override
-  Future<void> deleteAccount(String userId) => _remote.deleteAccount(userId);
+  Future<void> deleteAccount() => _remote.deleteAccount();
 }

@@ -92,7 +92,7 @@ class _FavoritesAppBar extends StatelessWidget {
           ),
           const SizedBox(width: 12),
           const Text(
-            AppStrings.tabFavorites,
+            AppStrings.tabMyItems,
             style: TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.w700,

@@ -59,8 +59,8 @@ abstract final class ApiConstants {
   static const String uploadAvatar = '/api/v1/users/me/avatar';
   static const String deactivateAccount = '/api/v1/users/me/deactivate';
 
-  /// `{id}` is substituted at call time (permanent account deletion).
-  static const String deleteAccount = '/api/v1/users/{id}';
+  /// Self-service deletion. `/users/{id}` is not meant for customers.
+  static const String deleteAccount = '/api/v1/users/me';
   static const String verifyProfileChange = '/api/v1/users/me/verify-change';
 
   // Delivery addresses

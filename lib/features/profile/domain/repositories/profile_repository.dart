@@ -18,5 +18,5 @@ abstract class ProfileRepository {
 
   Future<void> deactivateAccount();
 
-  Future<void> deleteAccount(String userId);
+  Future<void> deleteAccount();
 }

@@ -6,12 +6,13 @@ import '../constants/storage_keys.dart';
 import '../../features/auth/domain/entities/user_entity.dart';
 import '../../features/favorites/domain/entities/favorite_menu_item.dart';
 
-/// A delivered order waiting for its "rate your order" prompt.
-class PendingRating {
-  final DateTime deliveredAt;
-  final int totalMinor;
+/// How far the "rate your order" prompt got for one order.
+enum RatingPromptStatus {
+  /// The sheet opened automatically once; the home card may still show.
+  prompted,
 
-  const PendingRating({required this.deliveredAt, required this.totalMinor});
+  /// Rated or declined — never ask again.
+  handled,
 }
 
 class LocalStorage {
@@ -38,52 +39,55 @@ class LocalStorage {
 
   Future<void> clearAll() => _storage.deleteAll();
 
-  // ─── Pending rating prompts ─────────────────────────────────────────────────
-
-  /// [totalMinor] is stored alongside so a refund started from the prompt
-  /// knows the order amount without another fetch.
-  Future<void> savePendingRating(
-    String orderId,
-    DateTime deliveredAt,
-    int totalMinor,
-  ) => _storage.write(
-    key: '${StorageKeys.pendingRatingPrefix}$orderId',
-    value: jsonEncode({
-      'deliveredAt': deliveredAt.toIso8601String(),
-      'totalMinor': totalMinor,
-    }),
-  );
-
-  Future<List<String>> getPendingRatingOrderIds() async {
-    final all = await _storage.readAll();
-    return all.keys
-        .where((k) => k.startsWith(StorageKeys.pendingRatingPrefix))
-        .map((k) => k.substring(StorageKeys.pendingRatingPrefix.length))
-        .toList();
-  }
-
-  Future<PendingRating?> getPendingRating(String orderId) async {
-    final raw = await _storage.read(
-      key: '${StorageKeys.pendingRatingPrefix}$orderId',
+  /// Clears everything except which orders were already prompted for rating,
+  /// so logging back in doesn't ask about the same orders again.
+  Future<void> clearSession() async {
+    final ratingStatuses = await _storage.read(
+      key: StorageKeys.ratingPromptStatuses,
     );
-    if (raw == null) return null;
-    try {
-      final json = jsonDecode(raw) as Map<String, dynamic>;
-      final deliveredAt = DateTime.tryParse(
-        json['deliveredAt'] as String? ?? '',
+    await _storage.deleteAll();
+    if (ratingStatuses != null) {
+      await _storage.write(
+        key: StorageKeys.ratingPromptStatuses,
+        value: ratingStatuses,
       );
-      if (deliveredAt == null) return null;
-      return PendingRating(
-        deliveredAt: deliveredAt,
-        totalMinor: (json['totalMinor'] as num?)?.toInt() ?? 0,
-      );
-    } catch (_) {
-      return null;
     }
   }
 
-  Future<void> clearPendingRating(String orderId) =>
-      _storage.delete(key: '${StorageKeys.pendingRatingPrefix}$orderId');
+  // ─── Rating prompts ─────────────────────────────────────────────────────────
+
+  static const _maxRatingPromptStatuses = 50;
+
+  Future<Map<String, RatingPromptStatus>> getRatingPromptStatuses() async {
+    final raw = await _storage.read(key: StorageKeys.ratingPromptStatuses);
+    if (raw == null) return {};
+    try {
+      final json = jsonDecode(raw) as Map<String, dynamic>;
+      return json.map(
+        (id, name) =>
+            MapEntry(id, RatingPromptStatus.values.byName(name as String)),
+      );
+    } catch (_) {
+      return {};
+    }
+  }
+
+  Future<void> saveRatingPromptStatus(
+    String orderId,
+    RatingPromptStatus status,
+  ) async {
+    final statuses = await getRatingPromptStatuses();
+    // Re-insert at the end so the oldest entries are the ones trimmed.
+    statuses.remove(orderId);
+    statuses[orderId] = status;
+    while (statuses.length > _maxRatingPromptStatuses) {
+      statuses.remove(statuses.keys.first);
+    }
+    await _storage.write(
+      key: StorageKeys.ratingPromptStatuses,
+      value: jsonEncode(statuses.map((id, s) => MapEntry(id, s.name))),
+    );
+  }
 
   // ─── Notification-driven order refresh fallback ────────────────────────────
 

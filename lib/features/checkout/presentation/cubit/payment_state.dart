@@ -12,6 +12,10 @@ enum PaymentStatus {
   success,
   failed,
   cancelled,
+
+  /// The outcome could not be checked, so the customer may have been charged.
+  /// Never present this as failed or cancelled.
+  unconfirmed,
 }
 
 class PaymentState {

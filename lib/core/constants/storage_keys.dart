@@ -9,8 +9,8 @@ abstract final class StorageKeys {
   // ─── Favorites ────────────────────────────────────────────────────────────
   static const String favoriteMenuItems = 'favorite_menu_items';
 
-  // ─── Pending rating prompts (one key per delivered order) ─────────────────
-  static const String pendingRatingPrefix = 'pending_rating_';
+  // ─── Rating prompts already shown or handled, by order id ─────────────────
+  static const String ratingPromptStatuses = 'rating_prompt_statuses';
 
   // ─── Notification-driven refresh fallback ─────────────────────────────────
   static const String pendingOrderNotificationRefresh =

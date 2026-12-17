@@ -1,4 +1,5 @@
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:hive_flutter/hive_flutter.dart';
@@ -22,6 +23,10 @@ final GlobalKey<ScaffoldMessengerState> scaffoldMessengerKey =
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // debugPrint still writes to the device log in release builds, and these
+  // messages include push tokens, addresses and payment links.
+  if (kReleaseMode) debugPrint = (String? message, {int? wrapWidth}) {};
 
   final AppConfig appConfig = AppConfig.fromEnvironment();
   debugPrint('[RSC] Environment: ${appConfig.environment}');

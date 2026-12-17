@@ -32,8 +32,10 @@ void main() {
 
   group('CartItemEntity.copyWith', () {
     test('keeps the note when not specified', () {
-      expect(_item(note: 'extra spicy').copyWith(quantity: 2).customerNote,
-          'extra spicy');
+      expect(
+        _item(note: 'extra spicy').copyWith(quantity: 2).customerNote,
+        'extra spicy',
+      );
     });
 
     test('replaces the note', () {
@@ -45,9 +47,9 @@ void main() {
 
     test('clears the note', () {
       expect(
-        _item(note: 'extra spicy')
-            .copyWith(clearCustomerNote: true)
-            .customerNote,
+        _item(
+          note: 'extra spicy',
+        ).copyWith(clearCustomerNote: true).customerNote,
         isNull,
       );
     });

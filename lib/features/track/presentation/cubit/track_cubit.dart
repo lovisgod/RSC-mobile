@@ -10,6 +10,7 @@ import '../../../home/domain/repositories/home_repository.dart';
 import '../../../profile/domain/entities/order_history_entity.dart';
 import '../../../profile/domain/usecases/get_order_by_id_usecase.dart';
 import '../../../profile/presentation/cubit/order_history_cubit.dart';
+import '../../../profile/presentation/cubit/rating_prompt_cubit.dart';
 import '../../domain/entities/order_event_entity.dart';
 import '../../domain/entities/rider_location_entity.dart';
 import '../../domain/usecases/stream_rider_location_usecase.dart';
@@ -23,6 +24,7 @@ class TrackCubit extends Cubit<TrackState> {
     this._socketService,
     this._streamRiderLocationUsecase,
     this._localStorage,
+    this._ratingPromptCubit,
   ) : super(TrackState.empty()) {
     _socketService.isConnectedNotifier.addListener(_onSocketConnectionChanged);
   }
@@ -33,6 +35,7 @@ class TrackCubit extends Cubit<TrackState> {
   final SocketService _socketService;
   final StreamRiderLocationUsecase _streamRiderLocationUsecase;
   final LocalStorage _localStorage;
+  final RatingPromptCubit _ratingPromptCubit;
 
   /// Order currently subscribed to on the socket, if any.
   String? _trackedOrderId;
@@ -45,7 +48,9 @@ class TrackCubit extends Cubit<TrackState> {
   static const _deliveredResetDelay = Duration(seconds: 30);
   static const _cancelledResetDelay = Duration(seconds: 10);
 
-  Future<void> loadActiveOrder() async {
+  /// Loads the customer's orders and tracks the first active one. With
+  /// [keepCurrent], an order that is already being tracked stays selected.
+  Future<void> loadActiveOrder({bool keepCurrent = false}) async {
     // Orders are an authenticated endpoint — never call it for guests.
     final userId = await _localStorage.getUserId();
     if (userId == null) {
@@ -64,6 +69,24 @@ class TrackCubit extends Cubit<TrackState> {
     debugPrint(
       '[RSC Track] Looking for active order in ${orders.length} orders',
     );
+
+    if (keepCurrent && _trackedOrderId != null) {
+      final active = state.activeOrder;
+      emit(
+        state.copyWith(
+          trackedOrders: [
+            if (active != null &&
+                trackableOrders.every((order) => order.id != active.id))
+              active,
+            ...trackableOrders,
+          ],
+          // Still loading if the selected order's details aren't in yet.
+          isLoading: active?.id != _trackedOrderId && state.error == null,
+        ),
+      );
+      return;
+    }
+
     final summary = trackableOrders.firstOrNull;
     debugPrint('[RSC Track] Active order found: ${summary?.id ?? 'none'}');
 
@@ -95,7 +118,16 @@ class TrackCubit extends Cubit<TrackState> {
       return;
     }
 
-    emit(state.copyWith(isLoading: true, clearError: true));
+    // Never leave a different order on screen while this one loads.
+    final isOtherOrder = state.activeOrder?.id != orderId;
+    emit(
+      state.copyWith(
+        isLoading: true,
+        clearError: true,
+        hasActiveOrder: isOtherOrder ? false : null,
+        clearActiveOrder: isOtherOrder,
+      ),
+    );
     await startTrackingOrder(orderId);
   }
 
@@ -145,13 +177,14 @@ class TrackCubit extends Cubit<TrackState> {
 
   // ── Rider-location SSE fallback ─────────────────────────────────────────────
 
-  /// Socket dropped → stream; socket back → the socket-triggered order
-  /// refresh takes over again.
+  /// Socket dropped → stream; socket back → refresh once for anything missed
+  /// in between, then socket pushes take over again.
   void _onSocketConnectionChanged() {
     final orderId = _trackedOrderId;
     if (orderId == null) return;
     if (_socketService.isConnectedNotifier.value) {
       stopRiderLocationStream();
+      _refreshOrderData(orderId);
     } else {
       startRiderLocationStream(orderId);
     }
@@ -192,6 +225,7 @@ class TrackCubit extends Cubit<TrackState> {
         ),
       );
       _applyStatusTransition(detail.status);
+      _scheduleRatingPrompt(detail);
     } catch (_) {
       emit(
         state.copyWith(
@@ -216,20 +250,6 @@ class TrackCubit extends Cubit<TrackState> {
     debugPrint('[RSC Socket] Order status: $newStatus');
 
     final current = state.activeOrder;
-
-    // A real transition into DELIVERED (not a re-load of an already-delivered
-    // order) schedules the 15-minute rating prompt.
-    if (newStatus == 'DELIVERED' &&
-        current != null &&
-        current.status.toUpperCase() != 'DELIVERED') {
-      unawaited(
-        _localStorage.savePendingRating(
-          masterOrderId,
-          DateTime.now(),
-          current.totalMinor,
-        ),
-      );
-    }
 
     if (current != null) {
       final updated = current.copyWith(status: newStatus);
@@ -305,6 +325,13 @@ class TrackCubit extends Cubit<TrackState> {
     }
   }
 
+  /// Silently re-reads the order on screen. Run periodically by the tracking
+  /// page so progress shows even when no push arrives for it.
+  Future<void> refreshCurrentOrder() async {
+    final orderId = _trackedOrderId;
+    if (orderId != null) await _refreshOrderData(orderId);
+  }
+
   /// Silent background refresh — no loading state, no UI flicker.
   Future<void> _refreshOrderData(String orderId) async {
     try {
@@ -325,6 +352,7 @@ class TrackCubit extends Cubit<TrackState> {
               )
             : state.copyWith(trackedOrders: _upsertTrackedOrder(detail)),
       );
+      _scheduleRatingPrompt(detail);
     } catch (_) {
       // Silent failure — never disrupt the active tracking UI over one bad
       // background refresh.
@@ -378,6 +406,12 @@ class TrackCubit extends Cubit<TrackState> {
     final updated = [...existing];
     updated[index] = order;
     return updated;
+  }
+
+  /// Lets the rating prompt time itself from this delivery while the app
+  /// stays open.
+  void _scheduleRatingPrompt(OrderHistoryEntity order) {
+    if (order.isDelivered) unawaited(_ratingPromptCubit.refresh());
   }
 
   /// DELIVERED/CANCELLED schedule the state reset; any other status is a

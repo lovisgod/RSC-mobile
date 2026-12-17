@@ -2,13 +2,40 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/constants/app_strings.dart';
+import '../../../../core/di/injection.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_snackbar.dart';
 import '../../../../core/widgets/app_text_field.dart';
 import '../../domain/entities/line_item_entity.dart';
+import '../../domain/entities/order_history_entity.dart';
 import '../cubit/rating_cubit.dart';
+import '../cubit/rating_prompt_cubit.dart';
 import '../cubit/rating_state.dart';
+
+/// Opens the rating sheet for [order]. Rating it or tapping Skip stops further
+/// prompts for the order; just closing the sheet leaves the home card in place.
+Future<void> showRateOrderSheet(
+  BuildContext context,
+  OrderHistoryEntity order,
+) {
+  void markHandled() => getIt<RatingPromptCubit>().markHandled(order.id);
+
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    builder: (_) => BlocProvider.value(
+      value: getIt<RatingCubit>(),
+      child: RateOrderBottomSheet(
+        lineItems: order.lineItems,
+        orderId: order.id,
+        onRated: markHandled,
+        onSkipped: markHandled,
+      ),
+    ),
+  );
+}
 
 /// Star-rating sheet for every line item of an order. Expects a [RatingCubit]
 /// above it (BlocProvider.value with the singleton from getIt).
@@ -17,10 +44,16 @@ class RateOrderBottomSheet extends StatefulWidget {
     super.key,
     required this.lineItems,
     required this.orderId,
+    this.onRated,
+    this.onSkipped,
   });
 
   final List<LineItemEntity> lineItems;
   final String orderId;
+
+  /// Every selected rating was saved.
+  final VoidCallback? onRated;
+  final VoidCallback? onSkipped;
 
   @override
   State<RateOrderBottomSheet> createState() => _RateOrderBottomSheetState();
@@ -48,18 +81,32 @@ class _RateOrderBottomSheetState extends State<RateOrderBottomSheet> {
     setState(() => _isSubmitting = true);
 
     final ratingCubit = context.read<RatingCubit>();
+    var allSaved = true;
     for (final item in widget.lineItems) {
       final rating = _ratings[item.menuItemId];
       if (rating == null) continue;
       final comment = _comments[item.menuItemId]?.text.trim();
-      await ratingCubit.submitRating(
+      final saved = await ratingCubit.submitRating(
+        widget.orderId,
         item.menuItemId,
         rating,
         comment: comment == null || comment.isEmpty ? null : comment,
       );
+      if (!saved) allSaved = false;
     }
 
+    if (allSaved) widget.onRated?.call();
     if (!mounted) return;
+    if (!allSaved) {
+      // Keep the sheet open with the selections intact so they can retry.
+      setState(() => _isSubmitting = false);
+      AppSnackbar.show(
+        context,
+        message: AppStrings.ratingFailed,
+        type: AppSnackbarType.error,
+      );
+      return;
+    }
     Navigator.of(context).pop();
     AppSnackbar.show(
       context,
@@ -140,7 +187,10 @@ class _RateOrderBottomSheetState extends State<RateOrderBottomSheet> {
                 ),
                 const SizedBox(height: 8),
                 TextButton(
-                  onPressed: () => Navigator.of(context).pop(),
+                  onPressed: () {
+                    widget.onSkipped?.call();
+                    Navigator.of(context).pop();
+                  },
                   child: const Text(
                     AppStrings.skip,
                     style: TextStyle(

@@ -47,14 +47,14 @@ class AppBottomNav extends StatelessWidget {
                   _buildItem(0, Icons.home_outlined, AppStrings.tabHome),
                   _buildItem(
                     1,
-                    Icons.favorite_border_rounded,
-                    AppStrings.tabFavorites,
+                    Icons.receipt_long_outlined,
+                    AppStrings.tabOrders,
                   ),
                   _buildCartSlot(),
                   _buildItem(
                     3,
-                    Icons.pin_drop_outlined,
-                    AppStrings.tabTrack,
+                    Icons.favorite_border_rounded,
+                    AppStrings.tabMyItems,
                   ),
                   _buildProfileItem(),
                 ],

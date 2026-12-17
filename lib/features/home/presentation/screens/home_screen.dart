@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -13,6 +15,9 @@ import '../../../menu/domain/entities/outlet.dart';
 import '../../../notifications/presentation/cubit/notifications_cubit.dart';
 import '../../../notifications/presentation/cubit/notifications_state.dart';
 import '../../../profile/presentation/cubit/address_cubit.dart';
+import '../../../profile/presentation/cubit/rating_prompt_cubit.dart';
+import '../../../profile/presentation/cubit/rating_prompt_state.dart';
+import '../../../profile/presentation/widgets/rate_order_bottom_sheet.dart';
 import '../../../search/presentation/bloc/search_bloc.dart';
 import '../../../search/presentation/bloc/search_event.dart';
 import '../../../search/presentation/screens/search_screen.dart';
@@ -26,6 +31,7 @@ import '../widgets/daily_specials_carousel.dart';
 import '../widgets/multi_order_stepper_banner.dart';
 import '../widgets/outlet_card.dart';
 import '../widgets/promo_banner_carousel.dart';
+import '../widgets/rate_last_order_card.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -45,6 +51,22 @@ class _HomeScreenState extends State<HomeScreen> {
     super.initState();
     _searchBloc = getIt<SearchBloc>();
     _searchFocusNode.addListener(_handleFocusChange);
+    // The prompt may have been ready before this screen was built.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _maybeOpenRating());
+  }
+
+  /// Opens the rating sheet by itself, once per order, and only while the
+  /// customer is looking at Home — never over checkout, payment or search.
+  Future<void> _maybeOpenRating() async {
+    if (!mounted || _searchActive) return;
+    final cubit = getIt<RatingPromptCubit>();
+    final order = cubit.state.order;
+    if (order == null || !cubit.state.shouldAutoOpen) return;
+    if (context.read<ShellBloc>().state.activeTabIndex != 0) return;
+    if (!(ModalRoute.of(context)?.isCurrent ?? false)) return;
+
+    unawaited(cubit.markAutoOpened(order.id));
+    await showRateOrderSheet(context, order);
   }
 
   @override
@@ -80,70 +102,77 @@ class _HomeScreenState extends State<HomeScreen> {
       create: (_) => getIt<AddressCubit>()..loadAddresses(),
       child: BlocProvider<SearchBloc>.value(
         value: _searchBloc,
-        child: Scaffold(
-          backgroundColor: AppColors.surfaceDark,
-          drawer: const AppDrawer(),
-          body: Column(
-            children: [
-              // ── Header ─────────────────────────────────────────────────
-              SafeArea(bottom: false, child: _HomeHeader()),
+        child: BlocListener<RatingPromptCubit, RatingPromptState>(
+          bloc: getIt<RatingPromptCubit>(),
+          listener: (_, _) => _maybeOpenRating(),
+          child: Scaffold(
+            backgroundColor: AppColors.surfaceDark,
+            drawer: const AppDrawer(),
+            body: Column(
+              children: [
+                // ── Header ─────────────────────────────────────────────────
+                SafeArea(bottom: false, child: _HomeHeader()),
 
-              // ── Inline search bar ─────────────────────────────────────
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
-                child: _InlineSearchField(
-                  controller: _searchController,
-                  focusNode: _searchFocusNode,
-                  isActive: _searchActive,
-                  onChanged: _onSearchChanged,
-                  onCancel: _onSearchCancel,
-                ),
-              ),
-
-              // ── White body ─────────────────────────────────────────────
-              Expanded(
-                child: Container(
-                  decoration: const BoxDecoration(
-                    color: AppColors.surface,
-                    borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+                // ── Inline search bar ─────────────────────────────────────
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+                  child: _InlineSearchField(
+                    controller: _searchController,
+                    focusNode: _searchFocusNode,
+                    isActive: _searchActive,
+                    onChanged: _onSearchChanged,
+                    onCancel: _onSearchCancel,
                   ),
-                  child: _searchActive
-                      ? const SearchResultsView()
-                      : RefreshIndicator(
-                          color: AppColors.primary,
-                          backgroundColor: AppColors.surface,
-                          onRefresh: () async {
-                            final bloc = context.read<HomeBloc>();
-                            final future = bloc.stream.firstWhere(
-                              (state) =>
-                                  state is HomeLoaded || state is HomeError,
-                            );
-                            bloc.add(const HomeFetchRequested());
-                            await future;
-                          },
-                          child: BlocBuilder<HomeBloc, HomeState>(
-                            builder: (context, state) {
-                              if (state is HomeLoading || state is HomeInitial) {
-                                return _ShimmerBody();
-                              }
-                              if (state is HomeError) {
-                                return _ErrorBody(
-                                  message: state.message,
-                                  onRetry: () => context.read<HomeBloc>().add(
-                                    const HomeFetchRequested(),
-                                  ),
-                                );
-                              }
-                              if (state is HomeLoaded) {
-                                return _LoadedBody(outlets: state.outlets);
-                              }
-                              return const SizedBox.shrink();
-                            },
-                          ),
-                        ),
                 ),
-              ),
-            ],
+
+                // ── White body ─────────────────────────────────────────────
+                Expanded(
+                  child: Container(
+                    decoration: const BoxDecoration(
+                      color: AppColors.surface,
+                      borderRadius: BorderRadius.vertical(
+                        top: Radius.circular(24),
+                      ),
+                    ),
+                    child: _searchActive
+                        ? const SearchResultsView()
+                        : RefreshIndicator(
+                            color: AppColors.primary,
+                            backgroundColor: AppColors.surface,
+                            onRefresh: () async {
+                              final bloc = context.read<HomeBloc>();
+                              final future = bloc.stream.firstWhere(
+                                (state) =>
+                                    state is HomeLoaded || state is HomeError,
+                              );
+                              bloc.add(const HomeFetchRequested());
+                              await future;
+                            },
+                            child: BlocBuilder<HomeBloc, HomeState>(
+                              builder: (context, state) {
+                                if (state is HomeLoading ||
+                                    state is HomeInitial) {
+                                  return _ShimmerBody();
+                                }
+                                if (state is HomeError) {
+                                  return _ErrorBody(
+                                    message: state.message,
+                                    onRetry: () => context.read<HomeBloc>().add(
+                                      const HomeFetchRequested(),
+                                    ),
+                                  );
+                                }
+                                if (state is HomeLoaded) {
+                                  return _LoadedBody(outlets: state.outlets);
+                                }
+                                return const SizedBox.shrink();
+                              },
+                            ),
+                          ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -346,6 +375,8 @@ class _LoadedBody extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.only(bottom: 24),
       children: [
+        const RateLastOrderCard(),
+
         // ── Section heading ──────────────────────────────────────────────
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
@@ -402,9 +433,7 @@ class _LoadedBody extends StatelessWidget {
 
                 return ListView.builder(
                   scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: listPadding,
-                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: listPadding),
                   itemCount: outlets.length,
                   itemBuilder: (context, index) {
                     final outlet = outlets[index];

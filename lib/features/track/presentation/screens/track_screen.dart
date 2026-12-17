@@ -4,11 +4,13 @@ import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/constants/app_assets.dart';
 import '../../../../core/constants/app_strings.dart';
 import '../../../../core/di/injection.dart';
+import '../../../../core/router/route_names.dart';
 import '../../../../core/services/socket_service.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/formatters.dart';
@@ -16,7 +18,6 @@ import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_snackbar.dart';
 import '../../../../core/widgets/shimmer_box.dart';
 import '../../../menu/domain/entities/outlet.dart';
-import '../../../profile/domain/entities/line_item_entity.dart';
 import '../../../profile/domain/entities/order_history_entity.dart';
 import '../../../shell/presentation/bloc/shell_bloc.dart';
 import '../../../shell/presentation/bloc/shell_event.dart';
@@ -26,12 +27,17 @@ import '../../domain/entities/rider_info_entity.dart';
 import '../../domain/entities/rider_location_entity.dart';
 import '../cubit/track_cubit.dart';
 import '../cubit/track_state.dart';
+import '../widgets/order_receipt.dart';
 import '../widgets/order_timeline_widget.dart';
 import '../widgets/rider_avatar.dart';
 import '../widgets/rider_map_widget.dart';
 
 class TrackScreen extends StatefulWidget {
-  const TrackScreen({super.key});
+  const TrackScreen({super.key, this.orderId});
+
+  /// Order to open, e.g. from a notification. Null shows whatever the cubit is
+  /// already tracking, or the latest active order if that is nothing.
+  final String? orderId;
 
   @override
   State<TrackScreen> createState() => _TrackScreenState();
@@ -39,8 +45,11 @@ class TrackScreen extends StatefulWidget {
 
 class _TrackScreenState extends State<TrackScreen>
     with TickerProviderStateMixin {
+  static const _refreshInterval = Duration(seconds: 20);
+
   late final AnimationController _pulseController;
   late final Animation<double> _pulseAnimation;
+  late final Timer _refreshTimer;
 
   @override
   void initState() {
@@ -53,11 +62,37 @@ class _TrackScreenState extends State<TrackScreen>
       begin: 0.4,
       end: 1.0,
     ).animate(_pulseController);
-    context.read<TrackCubit>().loadActiveOrder();
+    _loadOrder();
+    _refreshTimer = Timer.periodic(
+      _refreshInterval,
+      (_) => context.read<TrackCubit>().refreshCurrentOrder(),
+    );
+  }
+
+  @override
+  void didUpdateWidget(TrackScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Another order's notification was tapped while this page was open.
+    if (widget.orderId != oldWidget.orderId) _loadOrder();
+  }
+
+  void _loadOrder() {
+    final cubit = context.read<TrackCubit>();
+    final orderId = widget.orderId;
+    final currentId = cubit.state.activeOrder?.id;
+
+    if (orderId == null) {
+      if (currentId == null) cubit.loadActiveOrder();
+    } else if (currentId == orderId) {
+      cubit.refreshFromOrderNotification(orderId: orderId);
+    } else {
+      cubit.loadSpecificOrder(orderId);
+    }
   }
 
   @override
   void dispose() {
+    _refreshTimer.cancel();
     _pulseController.dispose();
     super.dispose();
   }
@@ -67,10 +102,10 @@ class _TrackScreenState extends State<TrackScreen>
   @override
   Widget build(BuildContext context) {
     return BlocConsumer<ShellBloc, ShellState>(
-      // A guest who logs in while this tab is alive missed the initState
-      // load (the cubit guard skipped it) — kick it off now.
+      // Opened before the session was restored: the cubit guard may have
+      // skipped the initState load — kick it off now.
       listenWhen: (prev, curr) => !prev.isAuthenticated && curr.isAuthenticated,
-      listener: (context, _) => context.read<TrackCubit>().loadActiveOrder(),
+      listener: (_, _) => _loadOrder(),
       buildWhen: (prev, curr) => prev.isAuthenticated != curr.isAuthenticated,
       builder: (context, shellState) {
         if (!shellState.isAuthenticated) return const _GuestBody();
@@ -85,7 +120,6 @@ class _TrackScreenState extends State<TrackScreen>
     return BlocBuilder<TrackCubit, TrackState>(
       builder: (context, state) {
         final order = state.activeOrder;
-        final orderIdDisplay = order?.displayOrderId ?? AppStrings.noOrderId;
 
         Widget body;
         if (state.hasActiveOrder && order != null) {
@@ -107,77 +141,117 @@ class _TrackScreenState extends State<TrackScreen>
 
         return Scaffold(
           backgroundColor: AppColors.navyDark,
-          body: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SizedBox(height: statusBarHeight),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      AppStrings.orderProgress,
-                      style: TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      orderIdDisplay,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: _SocketStatusIndicator(
-                        riderLocation: state.riderLocation,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: Container(
-                  decoration: const BoxDecoration(
-                    color: AppColors.surface,
-                    borderRadius: BorderRadius.only(
-                      topLeft: Radius.circular(24),
-                      topRight: Radius.circular(24),
-                    ),
-                  ),
-                  clipBehavior: Clip.hardEdge,
+          body: DecoratedBox(
+            decoration: BoxDecoration(gradient: receiptGradient(order?.status)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SizedBox(height: statusBarHeight),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
                   child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Thin refresh indicator when switching to a different
-                      // order — the full shimmer is reserved for cold loads.
-                      if (state.isLoading && state.hasActiveOrder)
-                        const LinearProgressIndicator(
-                          minHeight: 2,
-                          color: AppColors.primary,
-                          backgroundColor: Colors.transparent,
-                        ),
-                      Expanded(
-                        child: RefreshIndicator(
-                          onRefresh: _onRefresh,
-                          color: AppColors.primary,
-                          child: body,
-                        ),
+                      const _BackButton(),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              AppStrings.orderProgress.toUpperCase(),
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 2.5,
+                                color: Colors.white.withValues(alpha: 0.8),
+                              ),
+                            ),
+                          ),
+                          _SocketStatusIndicator(
+                            riderLocation: state.riderLocation,
+                          ),
+                        ],
                       ),
+                      const SizedBox(height: 6),
+                      if (order != null)
+                        OrderReceiptHeader(order: order)
+                      else
+                        const Text(
+                          AppStrings.noOrderId,
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white,
+                          ),
+                        ),
                     ],
                   ),
                 ),
-              ),
-            ],
+                Expanded(
+                  child: Container(
+                    decoration: const BoxDecoration(
+                      color: AppColors.surface,
+                      borderRadius: BorderRadius.only(
+                        topLeft: Radius.circular(24),
+                        topRight: Radius.circular(24),
+                      ),
+                    ),
+                    clipBehavior: Clip.hardEdge,
+                    child: Column(
+                      children: [
+                        // Thin refresh indicator when switching to a different
+                        // order — the full shimmer is reserved for cold loads.
+                        if (state.isLoading && state.hasActiveOrder)
+                          const LinearProgressIndicator(
+                            minHeight: 2,
+                            color: AppColors.primary,
+                            backgroundColor: Colors.transparent,
+                          ),
+                        Expanded(
+                          child: RefreshIndicator(
+                            onRefresh: _onRefresh,
+                            color: AppColors.primary,
+                            child: body,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         );
       },
+    );
+  }
+}
+
+// ── Back button ──────────────────────────────────────────────────────────────
+
+class _BackButton extends StatelessWidget {
+  const _BackButton();
+
+  @override
+  Widget build(BuildContext context) {
+    if (!context.canPop()) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: GestureDetector(
+        onTap: () => context.pop(),
+        child: Container(
+          width: 36,
+          height: 36,
+          decoration: const BoxDecoration(
+            color: AppColors.surface,
+            shape: BoxShape.circle,
+          ),
+          child: const Icon(
+            Icons.arrow_back_ios_new_rounded,
+            size: 16,
+            color: Colors.white,
+          ),
+        ),
+      ),
     );
   }
 }
@@ -199,13 +273,19 @@ class _GuestBody extends StatelessWidget {
           SizedBox(height: statusBarHeight),
           const Padding(
             padding: EdgeInsets.fromLTRB(20, 16, 20, 20),
-            child: Text(
-              AppStrings.orderProgress,
-              style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.w700,
-                color: Colors.white,
-              ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _BackButton(),
+                Text(
+                  AppStrings.orderProgress,
+                  style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white,
+                  ),
+                ),
+              ],
             ),
           ),
           Expanded(
@@ -251,9 +331,12 @@ class _GuestBody extends StatelessWidget {
                       AppButton(
                         label: AppStrings.signInToTrack,
                         backgroundColor: AppColors.navy,
-                        onPressed: () => context.read<ShellBloc>().add(
-                          const ShellTabChanged(4),
-                        ),
+                        onPressed: () {
+                          context.read<ShellBloc>().add(
+                            const ShellTabChanged(ShellTab.profile),
+                          );
+                          context.go(RouteNames.home);
+                        },
                       ),
                     ],
                   ),
@@ -326,9 +409,14 @@ class _SocketStatusIndicatorState extends State<_SocketStatusIndicator> {
         return Tooltip(
           message: hasLiveSignal ? AppStrings.live : AppStrings.reconnecting,
           child: Container(
-            width: 8,
-            height: 8,
-            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+            width: 12,
+            height: 12,
+            // Ringed so it stays visible on a header of the same colour.
+            decoration: BoxDecoration(
+              color: color,
+              shape: BoxShape.circle,
+              border: Border.all(color: Colors.white, width: 2),
+            ),
           ),
         );
       },
@@ -444,16 +532,24 @@ class _ActiveOrderBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Cancelled orders show nothing but the ETA card in its cancelled state
-    // — no kitchen breakdown, rider, route, or handoff code.
+    // Cancelled orders show the cancelled state and what was ordered — no
+    // rider, route, or handoff code.
     if (order.status == 'CANCELLED') {
       return SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 20, 16, 32),
-        child: _EtaCard(
-          order: order,
-          pulseAnimation: pulseAnimation,
-          riderLocation: riderLocation,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _EtaCard(
+              order: order,
+              pulseAnimation: pulseAnimation,
+              riderLocation: riderLocation,
+            ),
+            const SizedBox(height: 16),
+            OrderReceiptBreakdown(order: order, outlets: outlets),
+            OrderPaymentSummary(order: order),
+          ],
         ),
       );
     }
@@ -514,9 +610,20 @@ class _ActiveOrderBody extends StatelessWidget {
             const SizedBox(height: 6),
           ],
 
-          _KitchenBreakdowns(order: order, outlets: outlets),
+          const Text(
+            AppStrings.kitchenBreakdowns,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w800,
+              color: AppColors.textSecondary,
+              letterSpacing: 0.8,
+            ),
+          ),
+          const SizedBox(height: 10),
+          OrderReceiptBreakdown(order: order, outlets: outlets),
+          OrderPaymentSummary(order: order),
+          const SizedBox(height: 16),
 
-          const SizedBox(height: 6),
           _DeliveryHandoffCard(code: order.deliveryCode),
 
           // Rider card slides in once dispatched.
@@ -677,7 +784,7 @@ class _TrackedOrderCard extends StatelessWidget {
                 borderRadius: BorderRadius.circular(6),
               ),
               child: Text(
-                order.status,
+                readableStatus(order.status),
                 style: TextStyle(
                   fontSize: 10,
                   fontWeight: FontWeight.w800,
@@ -714,10 +821,10 @@ class _StatusDisplay {
 }
 
 _StatusDisplay _getStatusDisplay(
-  String status, {
+  OrderHistoryEntity order, {
   RiderLocationEntity? riderLocation,
 }) {
-  switch (status.toUpperCase()) {
+  switch (order.status.toUpperCase()) {
     case 'PENDING_PAYMENT':
       return const _StatusDisplay(
         title: AppStrings.statusPendingPayment,
@@ -747,9 +854,11 @@ _StatusDisplay _getStatusDisplay(
         pulsing: true,
       );
     case 'READY':
-      return const _StatusDisplay(
+      return _StatusDisplay(
         title: AppStrings.etaReady,
-        subtitle: AppStrings.orderReady,
+        subtitle: order.deliveryMode.toUpperCase() == 'DELIVERY'
+            ? AppStrings.orderReadyForRider
+            : AppStrings.orderReady,
         titleColor: AppColors.navy,
       );
     case 'OUT_FOR_DELIVERY':
@@ -810,10 +919,7 @@ class _EtaCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final display = _getStatusDisplay(
-      order.status,
-      riderLocation: riderLocation,
-    );
+    final display = _getStatusDisplay(order, riderLocation: riderLocation);
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
@@ -871,154 +977,6 @@ class _EtaTitle extends StatelessWidget {
     return display.pulsing
         ? FadeTransition(opacity: pulseAnimation, child: text)
         : text;
-  }
-}
-
-// ── Kitchen breakdowns ────────────────────────────────────────────────────────
-
-class _KitchenBreakdowns extends StatelessWidget {
-  const _KitchenBreakdowns({required this.order, required this.outlets});
-
-  final OrderHistoryEntity order;
-  final List<Outlet> outlets;
-
-  @override
-  Widget build(BuildContext context) {
-    final byOutlet = <String, List<LineItemEntity>>{};
-    for (final item in order.lineItems) {
-      (byOutlet[item.outletId] ??= []).add(item);
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text(
-          AppStrings.kitchenBreakdowns,
-          style: TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w800,
-            color: AppColors.textSecondary,
-            letterSpacing: 0.8,
-          ),
-        ),
-        const SizedBox(height: 10),
-        ...byOutlet.entries.map((entry) {
-          final outletName =
-              outlets.firstWhereOrNull((o) => o.id == entry.key)?.name ??
-              AppStrings.kitchenFallbackName;
-          final subOrderStatus = order.subOrders
-              .firstWhereOrNull((s) => s.outletId == entry.key)
-              ?.status;
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: _KitchenCard(
-              outletName: outletName,
-              items: entry.value,
-              subOrderStatus: subOrderStatus,
-            ),
-          );
-        }),
-      ],
-    );
-  }
-}
-
-class _KitchenCard extends StatelessWidget {
-  const _KitchenCard({
-    required this.outletName,
-    required this.items,
-    required this.subOrderStatus,
-  });
-
-  final String outletName;
-  final List<LineItemEntity> items;
-  final String? subOrderStatus;
-
-  // Outlets don't carry an emoji from the backend yet, so every kitchen card
-  // uses the same generic fallback icon.
-  static const _fallbackEmoji = '🍽️';
-
-  Color get _badgeColor {
-    switch (subOrderStatus) {
-      case 'ACCEPTED':
-        return AppColors.info;
-      case 'PREPARING':
-        return AppColors.primary;
-      case 'READY':
-        return AppColors.success;
-      case 'COLLECTED':
-      case 'DISPATCHED':
-      case 'OUT_FOR_DELIVERY':
-        return AppColors.navy;
-      default:
-        return AppColors.neutralGray;
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.06),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Text(
-                '$_fallbackEmoji $outletName',
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-              const Spacer(),
-              if (subOrderStatus != null)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    color: _badgeColor.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Text(
-                    subOrderStatus!,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                      color: _badgeColor,
-                      letterSpacing: 0.4,
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          ...items.map(
-            (item) => Text(
-              '${item.quantity}x ${item.itemNameSnapshot}',
-              style: const TextStyle(
-                fontSize: 13,
-                color: AppColors.textSecondary,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
   }
 }
 

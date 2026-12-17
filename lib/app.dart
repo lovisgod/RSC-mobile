@@ -14,12 +14,11 @@ import 'features/auth/presentation/bloc/auth_state.dart';
 import 'features/cart/presentation/cubit/cart_cubit.dart';
 import 'features/favorites/presentation/cubit/favorites_cubit.dart';
 import 'features/notifications/presentation/cubit/notifications_cubit.dart';
-import 'features/profile/domain/usecases/get_order_by_id_usecase.dart';
 import 'features/profile/presentation/cubit/order_history_cubit.dart';
 import 'features/profile/presentation/cubit/profile_cubit.dart';
-import 'features/profile/presentation/cubit/rating_cubit.dart';
-import 'features/profile/presentation/widgets/rate_order_bottom_sheet.dart';
+import 'features/profile/presentation/cubit/rating_prompt_cubit.dart';
 import 'features/shell/presentation/bloc/shell_bloc.dart';
+import 'features/track/presentation/cubit/track_cubit.dart';
 
 class App extends StatefulWidget {
   const App({super.key});
@@ -29,17 +28,15 @@ class App extends StatefulWidget {
 }
 
 class _AppState extends State<App> with WidgetsBindingObserver {
-  static const _ratingPromptDelay = Duration(minutes: 15);
-
-  bool _isCheckingPendingRatings = false;
-
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     // Cold start counts as a foreground too — a delivery may have completed
     // while the app was killed.
-    WidgetsBinding.instance.addPostFrameCallback((_) => _checkPendingRatings());
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => getIt<RatingPromptCubit>().refresh(),
+    );
   }
 
   @override
@@ -52,7 +49,7 @@ class _AppState extends State<App> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     switch (state) {
       case AppLifecycleState.resumed:
-        _checkPendingRatings();
+        getIt<RatingPromptCubit>().refresh();
         getIt<NotificationService>().refreshTrackedOrderIfPendingNotification();
         _reconnectSocketIfNeeded();
       case AppLifecycleState.paused:
@@ -77,57 +74,6 @@ class _AppState extends State<App> with WidgetsBindingObserver {
     if (!socketService.isConnected) {
       debugPrint('[RSC App] Socket disconnected on resume — reconnecting');
       socketService.connect();
-    }
-  }
-
-  /// Shows at most ONE rating prompt per foreground, for the first pending
-  /// order delivered ≥15 minutes ago. The pending marker is cleared as soon
-  /// as the sheet is shown — skipping counts as handled.
-  Future<void> _checkPendingRatings() async {
-    if (_isCheckingPendingRatings) return;
-    _isCheckingPendingRatings = true;
-    try {
-      final localStorage = getIt<LocalStorage>();
-      final orderIds = await localStorage.getPendingRatingOrderIds();
-
-      for (final orderId in orderIds) {
-        final pending = await localStorage.getPendingRating(orderId);
-        if (pending == null) {
-          await localStorage.clearPendingRating(orderId);
-          continue;
-        }
-
-        final minutesElapsed = DateTime.now()
-            .difference(pending.deliveredAt)
-            .inMinutes;
-        if (minutesElapsed < _ratingPromptDelay.inMinutes) continue;
-
-        await localStorage.clearPendingRating(orderId);
-
-        final order = await getIt<GetOrderByIdUseCase>()(orderId);
-        if (order.lineItems.isEmpty) continue;
-
-        final context = navigatorKey.currentContext;
-        if (context == null || !context.mounted) return;
-
-        await showModalBottomSheet<void>(
-          context: context,
-          isScrollControlled: true,
-          backgroundColor: Colors.transparent,
-          builder: (_) => BlocProvider.value(
-            value: getIt<RatingCubit>(),
-            child: RateOrderBottomSheet(
-              lineItems: order.lineItems,
-              orderId: orderId,
-            ),
-          ),
-        );
-        break;
-      }
-    } catch (e) {
-      debugPrint('[RSC Rating] Pending rating check failed: $e');
-    } finally {
-      _isCheckingPendingRatings = false;
     }
   }
 
@@ -160,6 +106,8 @@ class _AppState extends State<App> with WidgetsBindingObserver {
           if (state is LogoutSuccess) {
             context.read<CartCubit>().clearCart();
             getIt<SocketService>().disconnect();
+            getIt<RatingPromptCubit>().reset();
+            getIt<TrackCubit>().cancelTracking();
             debugPrint('[RSC Socket] Disconnecting after logout');
           }
           context.read<ProfileCubit>().loadProfile();
@@ -167,6 +115,7 @@ class _AppState extends State<App> with WidgetsBindingObserver {
             context.read<NotificationsCubit>().loadNotifications();
             getIt<NotificationService>().refreshAndSaveToken();
             getIt<SocketService>().connect();
+            getIt<RatingPromptCubit>().refresh();
             debugPrint('[RSC Socket] Connecting after login');
           }
         },

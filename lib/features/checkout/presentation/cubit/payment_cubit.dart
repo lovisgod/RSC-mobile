@@ -8,10 +8,12 @@ import '../../../../core/di/injection.dart';
 import '../../../../core/errors/exceptions.dart';
 import '../../../cart/domain/entities/cart_entity.dart';
 import '../../../cart/presentation/cubit/cart_cubit.dart';
+import '../../../profile/domain/usecases/get_order_by_id_usecase.dart';
 import '../../../profile/presentation/cubit/order_history_cubit.dart';
 import '../../../track/presentation/cubit/track_cubit.dart';
 import '../../data/models/initiate_payment_response_model.dart';
 import '../../data/models/ussd_bank.dart';
+import '../../data/models/verify_payment_response_model.dart';
 import '../../domain/usecases/build_payment_payload_usecase.dart';
 import '../../domain/usecases/get_platform_charges_usecase.dart';
 import '../../domain/usecases/initiate_payment_usecase.dart';
@@ -27,13 +29,32 @@ class PaymentCubit extends Cubit<PaymentState> {
     this._getPlatformCharges,
     this._verifyPayment,
     this._retryPayment,
-  ) : super(const PaymentState());
+    this._getOrderById, {
+    @visibleForTesting this.onPaid,
+    @visibleForTesting this.retryDelay = const Duration(seconds: 2),
+  }) : super(const PaymentState());
 
   final BuildPaymentPayloadUseCase _buildPayload;
   final InitiatePaymentUseCase _initiatePayment;
   final GetPlatformChargesUseCase _getPlatformCharges;
   final VerifyPaymentUseCase _verifyPayment;
   final RetryPaymentUseCase _retryPayment;
+  final GetOrderByIdUseCase _getOrderById;
+
+  /// Replaces the cart/orders/tracking refresh in tests.
+  final Future<void> Function()? onPaid;
+  final Duration retryDelay;
+
+  /// Order statuses that only follow a successful payment.
+  static const Set<String> _paidOrderStatuses = {
+    'CONFIRMED',
+    'PREPARING',
+    'PARTIALLY_READY',
+    'PARTIALLY_FULFILLED',
+    'READY',
+    'OUT_FOR_DELIVERY',
+    'DELIVERED',
+  };
 
   void switchMethod(PaymentMethod method) {
     emit(state.copyWith(selectedMethod: method));
@@ -62,6 +83,7 @@ class PaymentCubit extends Cubit<PaymentState> {
     CartEntity cart,
     CheckoutState checkoutState,
   ) async {
+    if (!await _canStartPayment()) return;
     debugPrint('[RSC Payment] Initiating payment...');
     emit(
       state.copyWith(
@@ -120,6 +142,7 @@ class PaymentCubit extends Cubit<PaymentState> {
   /// same [PaymentStatus.initiated] state as the checkout flow, so whichever
   /// screen is listening opens the Moment WebView the same way.
   Future<void> retryPaymentForOrder(String orderId) async {
+    if (!await _canStartPayment()) return;
     debugPrint('[RSC Payment] Retrying payment for order: $orderId');
     emit(
       state.copyWith(
@@ -169,80 +192,132 @@ class PaymentCubit extends Cubit<PaymentState> {
   static const Duration _verifyTimeout = Duration(seconds: 10);
 
   /// Confirms the outcome of the Moment handoff by reference. Called both
-  /// when the WebView intercepts the tracking redirect (success path) and
-  /// when the user manually closes the WebView (safety net).
+  /// when the WebView intercepts the return redirect (success path) and when
+  /// the user manually closes the WebView (safety net).
   ///
   /// [userClosed] is set when the user backed out of the WebView: a single
-  /// check is made (no PENDING retry), and anything other than SUCCESS —
-  /// including a timeout — ends in [PaymentStatus.cancelled] so the screen
-  /// is never left spinning for a payment the user abandoned.
+  /// check is made so they aren't left waiting on a payment they abandoned.
+  ///
+  /// The order itself is the second opinion whenever verify doesn't say
+  /// SUCCESS, since the backend also learns of payments straight from Moment.
+  /// If neither can answer, the result is [PaymentStatus.unconfirmed].
   Future<void> verifyPaymentResult(
     String reference, {
-    bool isRetry = false,
     bool userClosed = false,
   }) async {
     if (isClosed) return;
     debugPrint('[RSC Payment] Verifying payment: $reference');
     emit(state.copyWith(status: PaymentStatus.verifying, clearError: true));
 
-    try {
-      final result = await _verifyPayment(reference).timeout(_verifyTimeout);
+    final attempts = userClosed ? 1 : 2;
+    VerifyPaymentResponseModel? result;
+    for (var attempt = 1; attempt <= attempts; attempt++) {
+      result = await _tryVerify(reference);
       if (isClosed) return;
 
+      if ((result?.isSuccess ?? false) || await _isOrderPaid() == true) {
+        await _completePayment();
+        return;
+      }
+      if (isClosed) return;
+
+      // A definite failure won't change; pending or unreachable might.
+      if (result != null && !result.isPending) break;
+      if (attempt < attempts) {
+        await Future<void>.delayed(retryDelay);
+        if (isClosed) return;
+      }
+    }
+
+    final status = switch (result) {
+      null => PaymentStatus.unconfirmed,
+      _ when userClosed => PaymentStatus.cancelled,
+      VerifyPaymentResponseModel(isPending: true) => PaymentStatus.unconfirmed,
+      _ => PaymentStatus.failed,
+    };
+    debugPrint('[RSC Payment] Not confirmed as paid: ${status.name}');
+    emit(
+      state.copyWith(
+        status: status,
+        errorMessage: status == PaymentStatus.failed
+            ? AppStrings.paymentFailed
+            : null,
+      ),
+    );
+  }
+
+  /// Null when the verify endpoint couldn't give an answer.
+  Future<VerifyPaymentResponseModel?> _tryVerify(String reference) async {
+    try {
+      final result = await _verifyPayment(reference).timeout(_verifyTimeout);
       debugPrint(
         '[RSC Payment] Verify result: status=${result.status} '
         'orderStatus=${result.orderStatus}',
       );
-
-      if (result.isSuccess) {
-        debugPrint('[RSC Payment] ✅ Payment SUCCESS — navigating to track');
-        emit(state.copyWith(status: PaymentStatus.success));
-        await _handlePostPaymentSuccess();
-        return;
-      }
-
-      if (userClosed) {
-        debugPrint('[RSC Payment] ✋ Not paid after user closed — cancelled');
-        emit(state.copyWith(status: PaymentStatus.cancelled));
-        return;
-      }
-
-      if (result.isPending && !isRetry) {
-        debugPrint('[RSC Payment] ⏳ Payment PENDING — retrying in 2s...');
-        await Future.delayed(const Duration(seconds: 2));
-        if (isClosed) return;
-        await verifyPaymentResult(reference, isRetry: true);
-        return;
-      }
-
-      debugPrint('[RSC Payment] ❌ Payment FAILED: ${result.status}');
-      emit(
-        state.copyWith(
-          status: PaymentStatus.failed,
-          errorMessage: AppStrings.paymentFailed,
-        ),
-      );
+      return result;
     } catch (e) {
-      if (isClosed) return;
       debugPrint('[RSC Payment] Verify error: $e');
-      emit(
-        userClosed
-            ? state.copyWith(status: PaymentStatus.cancelled)
-            : state.copyWith(
-                status: PaymentStatus.failed,
-                errorMessage: AppStrings.couldNotVerifyPayment,
-              ),
-      );
+      return null;
     }
   }
 
-  /// Clears the cart and refreshes order history/tracking so the Track tab
-  /// shows the new order as soon as the shell switches to it.
+  /// Whether the order behind the last checkout has been paid for, or null
+  /// when that couldn't be checked.
+  Future<bool?> _isOrderPaid() async {
+    final orderId = state.initiateResult?.masterOrderId;
+    if (orderId == null || orderId.isEmpty) return null;
+    try {
+      final order = await _getOrderById(orderId).timeout(_verifyTimeout);
+      debugPrint('[RSC Payment] Order status: ${order.status}');
+      return _paidOrderStatuses.contains(order.status.toUpperCase());
+    } catch (e) {
+      debugPrint('[RSC Payment] Order check failed: $e');
+      return null;
+    }
+  }
+
+  /// Guards against charging twice: after an unconfirmed payment, the order is
+  /// checked again before another checkout may start.
+  Future<bool> _canStartPayment() async {
+    if (state.status != PaymentStatus.unconfirmed) return true;
+    emit(state.copyWith(status: PaymentStatus.verifying, clearError: true));
+
+    final isPaid = await _isOrderPaid();
+    if (isClosed) return false;
+    if (isPaid == false) return true;
+    if (isPaid == true) {
+      await _completePayment();
+    } else {
+      emit(state.copyWith(status: PaymentStatus.unconfirmed));
+    }
+    return false;
+  }
+
+  Future<void> _completePayment() async {
+    if (isClosed) return;
+    debugPrint('[RSC Payment] ✅ Payment SUCCESS');
+    emit(state.copyWith(status: PaymentStatus.success));
+    try {
+      await (onPaid ?? _handlePostPaymentSuccess)();
+    } catch (e) {
+      // The payment stands even if refreshing the screens behind it fails.
+      debugPrint('[RSC Payment] Post-payment refresh failed: $e');
+    }
+  }
+
+  /// Clears the cart, refreshes order history and tracks the order that was
+  /// just paid for — not simply the first active one, which could be an older
+  /// order still waiting for payment.
   Future<void> _handlePostPaymentSuccess() async {
     getIt<CartCubit>().clearCart();
     debugPrint('[RSC Payment] Cart cleared');
     await getIt<OrderHistoryCubit>().loadOrders();
-    debugPrint('[RSC Payment] Loading active order...');
-    await getIt<TrackCubit>().loadActiveOrder();
+    final orderId = state.initiateResult?.masterOrderId;
+    debugPrint('[RSC Payment] Loading paid order: $orderId');
+    if (orderId == null || orderId.isEmpty) {
+      await getIt<TrackCubit>().loadActiveOrder();
+    } else {
+      await getIt<TrackCubit>().loadSpecificOrder(orderId);
+    }
   }
 }

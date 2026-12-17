@@ -116,7 +116,7 @@ class SessionInterceptor extends Interceptor {
       } catch (_) {}
 
       try {
-        await localStorage.clearAll();
+        await localStorage.clearSession();
       } catch (_) {}
 
       try {

@@ -9,6 +9,7 @@ class LineItemModel {
   final String menuItemId;
   final String itemNameSnapshot;
   final double unitPrice;
+  final double? baseUnitPrice;
   final int quantity;
   final double lineTotal;
   final String? customerNote;
@@ -22,6 +23,7 @@ class LineItemModel {
     required this.menuItemId,
     required this.itemNameSnapshot,
     required this.unitPrice,
+    this.baseUnitPrice,
     required this.quantity,
     required this.lineTotal,
     this.customerNote,
@@ -37,6 +39,10 @@ class LineItemModel {
       menuItemId: json['menuItemId'] as String? ?? '',
       itemNameSnapshot: json['itemNameSnapshot'] as String? ?? '',
       unitPrice: ((json['unitPriceMinor'] as num?) ?? 0) / 100,
+      baseUnitPrice: switch (json['baseUnitPriceMinor']) {
+        final num minor => minor / 100,
+        _ => null,
+      },
       quantity: json['quantity'] as int? ?? 0,
       lineTotal: ((json['lineTotalMinor'] as num?) ?? 0) / 100,
       customerNote: json['customerNote'] as String?,
@@ -54,6 +60,7 @@ class LineItemModel {
     subOrderId: subOrderId,
     itemNameSnapshot: itemNameSnapshot,
     unitPrice: unitPrice,
+    baseUnitPrice: baseUnitPrice,
     quantity: quantity,
     lineTotal: lineTotal,
     customerNote: customerNote,

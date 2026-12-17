@@ -97,11 +97,7 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
     setState(() => _isTracking = false);
 
     if (trackCubit.state.error == null && trackCubit.state.activeOrder != null) {
-      // This screen is pushed on top of the shell — leave it, otherwise the
-      // Track tab is selected underneath and the user sees nothing happen.
-      final shellBloc = context.read<ShellBloc>();
-      context.go(RouteNames.home);
-      shellBloc.add(const ShellTabChanged(3));
+      context.push(RouteNames.track);
     } else {
       AppSnackbar.show(
         context,
@@ -295,7 +291,9 @@ class _OrderDetailsBody extends StatelessWidget {
               const SizedBox(height: 12),
               _RateOrderButton(order: order),
             ],
-            if (order.isDelivered || order.isCancelled) ...[
+            if (order.isDelivered ||
+                order.isCancelled ||
+                order.isPartiallyFulfilled) ...[
               const SizedBox(height: 12),
               _RequestRefundButton(order: order),
             ],
@@ -312,21 +310,6 @@ class _RateOrderButton extends StatelessWidget {
   const _RateOrderButton({required this.order});
   final OrderHistoryEntity order;
 
-  void _showRatingSheet(BuildContext context) {
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => BlocProvider.value(
-        value: getIt<RatingCubit>(),
-        child: RateOrderBottomSheet(
-          lineItems: order.lineItems,
-          orderId: order.id,
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return BlocBuilder<RatingCubit, RatingState>(
@@ -335,7 +318,7 @@ class _RateOrderButton extends StatelessWidget {
         final allRated =
             order.lineItems.isNotEmpty &&
             order.lineItems.every(
-              (item) => state.ratedItemIds.contains(item.menuItemId),
+              (item) => state.isRated(order.id, item.menuItemId),
             );
         if (allRated) return const SizedBox.shrink();
 
@@ -343,7 +326,7 @@ class _RateOrderButton extends StatelessWidget {
           width: double.infinity,
           height: 52,
           child: OutlinedButton(
-            onPressed: () => _showRatingSheet(context),
+            onPressed: () => showRateOrderSheet(context, order),
             style: OutlinedButton.styleFrom(
               foregroundColor: AppColors.primary,
               side: const BorderSide(color: AppColors.primary),
@@ -370,30 +353,13 @@ class _RequestRefundButton extends StatelessWidget {
   const _RequestRefundButton({required this.order});
   final OrderHistoryEntity order;
 
-  Future<void> _showRefundSheet(BuildContext context) async {
-    final submitted = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => RefundRequestBottomSheet(order: order),
-    );
-    if (submitted == true && context.mounted) {
-      AppSnackbar.show(
-        context,
-        message: AppStrings.refundSubmitted,
-        emoji: '',
-        backgroundColor: AppColors.navy,
-      );
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     return SizedBox(
       width: double.infinity,
       height: 52,
       child: OutlinedButton(
-        onPressed: () => _showRefundSheet(context),
+        onPressed: () => showRefundRequestSheet(context, order),
         style: OutlinedButton.styleFrom(
           foregroundColor: AppColors.error,
           side: const BorderSide(color: AppColors.error),
@@ -448,7 +414,7 @@ class _OrderIdCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 4),
-          if (order.isCompleted)
+          if (order.isDelivered)
             const Text(
               AppStrings.deliveredAndComplete,
               style: TextStyle(fontSize: 14, color: AppColors.textPrimary),
